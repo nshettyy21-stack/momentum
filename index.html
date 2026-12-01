@@ -234,6 +234,8 @@ input:focus, select:focus { border-color: var(--lime-deep); outline: none; }
 .avatar-stage svg { width: 110px; height: 240px; }
 .avatar-opts { display: grid; gap: 12px; }
 .opt-group h4 { font-size: 14px; margin-bottom: 6px; }
+.chip-row { flex-wrap: wrap; gap: 6px; }
+.chip:disabled { opacity: .45; cursor: not-allowed; }
 .swatches { display: flex; flex-wrap: wrap; gap: 7px; }
 .swatch { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 0 0 1.5px var(--line); cursor: pointer; padding: 0; }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--lime-deep); }
@@ -724,8 +726,25 @@ body.onboarding { overflow: hidden; }
 .profile-card .tx { flex: 1; min-width: 0; }
 .profile-card h2 { font-size: 20px; overflow-wrap: anywhere; }
 .profile-card p { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .profile-card { flex-wrap: wrap; } .profile-actions { width: 100%; justify-content: flex-start; padding-left: 68px; } }
 
 .ob [tabindex="-1"]:focus { outline: none; }
+
+.ob-look { display: grid; grid-template-columns: 120px 1fr; gap: 14px; align-items: start; background: var(--surface); border-radius: 20px; padding: 14px; box-shadow: var(--shadow); }
+.ob-look-stage { height: 240px; border-radius: 16px; background: radial-gradient(circle at 50% 85%, #FFFFFF 0, #EDE9FB 55%, #DCD5F6 100%); display: flex; align-items: flex-end; justify-content: center; overflow: hidden; padding-bottom: 6px; }
+.ob-look-stage svg { width: 100px; height: 225px; }
+.ob-look-opts { display: grid; gap: 6px; min-width: 0; }
+.ob-look-opts .ob-group { margin: 4px 0 0; }
+.ob-seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.ob .chip[aria-pressed="true"] { background: var(--lime); color: var(--accent-ink); }
+@media (max-width: 380px) { .ob-look { grid-template-columns: 96px 1fr; } .ob-look-stage svg { width: 84px; height: 190px; } .ob-look-stage { height: 200px; } }
+
+.ob-tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border-radius: 14px; padding: 4px; gap: 4px; }
+.ob-tabs button { border: 0; background: transparent; border-radius: 10px; padding: 9px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+.ob-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.ob input[type="password"] { width: 100%; background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 13px 14px; font-size: 16px; min-width: 0; }
+.ob-server { text-align: center; }
+.profile-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 </style>
 <div class="app">
   <header class="topbar">
@@ -903,7 +922,7 @@ body.onboarding { overflow: hidden; }
       <h1 id="acc-title">Account</h1>
       <div class="manage-grid">
         <div class="col">
-          <section class="card profile-card" aria-label="Your profile"><div class="profile-av" id="pf-initial" aria-hidden="true">M</div><div class="tx"><h2 id="pf-name">Your account</h2><p class="muted small" id="pf-email"></p><p class="muted small" id="pf-since"></p></div><button class="btn btn-ghost btn-sm" type="button" id="pf-edit">Edit</button></section>
+          <section class="card profile-card" aria-label="Your profile"><div class="profile-av" id="pf-initial" aria-hidden="true">M</div><div class="tx"><h2 id="pf-name">Your account</h2><p class="muted small" id="pf-email"></p><p class="muted small" id="pf-since"></p></div><div class="profile-actions"><button class="btn btn-ghost btn-sm" type="button" id="pf-edit">Edit</button><button class="btn btn-ghost btn-sm" type="button" id="pf-logout">Log out</button></div></section>
           <a class="card cta-card" href="#plans"><span><b>Your plan</b><span class="muted small">Compare Basic ₹299 and Plus ₹399</span></span><span class="cta-arrow" aria-hidden="true">→</span></a>
           <section class="card" aria-labelledby="cg-h"><div class="card-head"><h2 id="cg-h">Caregiver access</h2><span class="badge-plus">Plus</span></div><div id="cg-body"></div></section>
           <section class="card" aria-labelledby="av-h">
@@ -937,7 +956,7 @@ body.onboarding { overflow: hidden; }
               <button class="btn btn-ghost" type="button" id="btn-clear-sample">Clear example data</button>
               <button class="btn btn-danger-ghost" type="button" id="btn-reset">Delete account</button>
             </div>
-            <div class="reset-confirm" id="reset-confirm" hidden><p>This deletes your account and clears all tasks, medicines, points and settings on this device. It can't be undone.</p><div class="row"><button class="btn btn-danger" type="button" id="btn-reset-yes">Delete my account</button><button class="btn btn-ghost" type="button" id="btn-reset-no">Keep my data</button></div></div>
+            <div class="reset-confirm" id="reset-confirm" hidden><p>This deletes your account data and clears all tasks, medicines, points and settings on this device. It can't be undone.</p><div class="row"><button class="btn btn-danger" type="button" id="btn-reset-yes">Delete my account</button><button class="btn btn-ghost" type="button" id="btn-reset-no">Keep my data</button></div></div>
           </section>
         </div>
       </div>
@@ -1032,7 +1051,7 @@ body.onboarding { overflow: hidden; }
     plan: { id: 'basic', since: U.today(), renews: (() => { const d = new Date(); d.setMonth(d.getMonth() + 1); return U.dayKey(d); })() },
     redemptions: [{ rewardId: 'cafe', code: 'MOMO-CF7Q2K', at: Date.now() - 3 * 864e5, value: 100, month: U.monthKey() }],
     caregiver: { name: '', phone: '', alerts: true, consent: false },
-    avatar: { skin: 1, hairStyle: 'short', hairColor: '#2B1D16', top: '#5468FF', bottom: '#2B3040', shoes: '#F4F4F0', glasses: false, matching: false },
+    avatar: { body: 'male', skin: 1, hairStyle: 'short', hairColor: '#2B1D16', topStyle: 'sweater', top: '#5468FF', bottomStyle: 'pants', bottom: '#2B3040', shoes: '#F4F4F0', glasses: false, hat: false, earrings: false, necklace: false, matching: false },
     wardrobe: { owned: [], equipped: {} },
     settings: { companion: true, sound: true, volume: 0.5, motion: 'system', chattiness: 'normal', sass: true, suggestions: true, reminders: true, theme: 'system', wander: false, autoSleep: true },
     lastVisit: null
@@ -1077,6 +1096,10 @@ body.onboarding { overflow: hidden; }
       state.tasks = []; state.meds = []; state.log = {}; state.history = []; state.redemptions = [];
       state.points = 0; state.lifetime = 0; state.sample = false;
       save(); M.bus.emit('store', state); M.bus.emit('points', { delta: 0, total: 0 });
+    },
+    replace(d) {
+      state = merge(DEFAULTS(), d);
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
     },
     reset() {
       try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
@@ -3268,16 +3291,38 @@ body.onboarding { overflow: hidden; }
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
   const SKINS = ['#FBE0C8', '#F1C29B', '#D9A070', '#A86F45', '#6E4528'];
-  const HAIR_STYLES = ['short', 'long', 'bun', 'curly', 'buzz'];
+  const BODIES = ['male', 'female'];
+  const HAIR_STYLES = ['short', 'buzz', 'curly', 'long', 'bob', 'ponytail', 'bun', 'braids'];
   const HAIR_COLORS = ['#2B1D16', '#6B3E26', '#C9853B', '#E8C468', '#B94E48', '#5B5F97', '#E5E5E5'];
-  const TOPS = ['#5468FF', '#E5484D', '#2F9E77', '#F2B428', '#7C5CFF', '#1F2A14', '#FF8FB1', '#F4F4F0'];
-  const BOTTOMS = ['#2B3040', '#41597A', '#6B4F3A', '#3F3F46', '#8A9A5B'];
+  const TOPS = ['#5468FF', '#E5484D', '#2F9E77', '#F2B428', '#7C5CFF', '#1F2A14', '#FF8FB1', '#F4F4F0', '#3BB8C9', '#C2410C'];
+  const BOTTOMS = ['#2B3040', '#41597A', '#6B4F3A', '#3F3F46', '#8A9A5B', '#D8C3A5', '#B83280', '#F4F4F0'];
+  const SHOES = ['#F4F4F0', '#20252E', '#E5484D', '#8B5E3C', '#5468FF'];
+  const TOP_STYLES = ['tee', 'sweater', 'hoodie', 'shirt', 'jacket', 'kurta', 'dress'];
+  const BOTTOM_STYLES = ['pants', 'shorts', 'skirt'];
+  const LABELS = { tee: 'T-shirt', sweater: 'Sweater', hoodie: 'Hoodie', shirt: 'Shirt', jacket: 'Jacket', kurta: 'Kurta', dress: 'Dress',
+    pants: 'Trousers', shorts: 'Shorts', skirt: 'Skirt', male: 'Male', female: 'Female',
+    short: 'Short', buzz: 'Buzz', curly: 'Curly', long: 'Long', bob: 'Bob', ponytail: 'Ponytail', bun: 'Bun', braids: 'Braids' };
+
+  function shade(hex, amt) {
+    const n = parseInt(hex.slice(1), 16);
+    const f = v => Math.max(0, Math.min(255, Math.round(v + amt)));
+    return '#' + [f(n >> 16), f((n >> 8) & 255), f(n & 255)].map(v => v.toString(16).padStart(2, '0')).join('');
+  }
 
   function hair(style, c) {
     switch (style) {
       case 'long': return {
         back: `<path d="M30,52 C28,22 92,22 90,52 L94,118 Q60,128 26,118 Z" fill="${c}"/>`,
         front: `<path d="M33,52 C30,24 90,22 88,52 C80,40 66,34 56,36 C48,40 40,44 33,52 Z" fill="${c}"/>` };
+      case 'bob': return {
+        back: `<path d="M29,54 C27,22 93,22 91,54 L92,84 Q86,90 80,86 L40,86 Q34,90 28,84 Z" fill="${c}"/>`,
+        front: `<path d="M33,56 C30,24 90,22 87,56 C84,44 76,36 64,36 C58,42 46,46 33,56 Z" fill="${c}"/>` };
+      case 'ponytail': return {
+        back: `<path d="M84,40 C104,44 104,86 92,104 C96,82 92,60 82,50 Z" fill="${c}"/><circle cx="85" cy="42" r="5" fill="${shade(c, -25)}"/>`,
+        front: `<path d="M33,54 C30,24 90,22 87,52 C80,40 64,34 52,38 C44,42 38,46 33,54 Z" fill="${c}"/>` };
+      case 'braids': return {
+        back: `<g fill="${c}"><path d="M30,52 C28,22 92,22 90,52 L88,70 L32,70 Z"/>${[0, 1, 2, 3, 4].map(i => `<ellipse cx="31" cy="${78 + i * 10}" rx="5.5" ry="6"/><ellipse cx="89" cy="${78 + i * 10}" rx="5.5" ry="6"/>`).join('')}</g>`,
+        front: `<path d="M33,52 C30,24 90,22 87,52 C82,44 72,36 60,36 C48,36 38,44 33,52 Z" fill="${c}"/><path d="M60,30 L60,40" stroke="${shade(c, -30)}" stroke-width="1.6"/>` };
       case 'bun': return {
         back: `<circle cx="60" cy="22" r="13" fill="${c}"/>`,
         front: `<path d="M33,54 C30,24 90,24 87,54 C78,40 62,36 50,40 C44,42 38,46 33,54 Z" fill="${c}"/>` };
@@ -3309,40 +3354,92 @@ body.onboarding { overflow: hidden; }
     }
 
     get look() {
-      const a = M.Store.state.avatar;
-      const look = Object.assign({}, a);
-      if (a.matching) {
+      const a = Object.assign({ body: 'male', topStyle: 'sweater', bottomStyle: 'pants', hat: false, earrings: false, necklace: false }, M.Store.state.avatar, this.o.look || {});
+      if (a.matching && !this.o.look) {
         const body = M.Wardrobe.byId[M.Store.state.wardrobe.equipped.body];
-        look.top = body ? body.color : '#9BDB2E';
+        a.top = body ? body.color : '#9BDB2E';
       }
-      return look;
+      return a;
     }
 
     render() {
       const a = this.look;
       const skin = SKINS[a.skin] || SKINS[1];
       const h = hair(a.hairStyle, a.hairColor);
+      const fem = a.body === 'female';
+      const dress = a.topStyle === 'dress', kurta = a.topStyle === 'kurta';
+      const top = a.top, topDk = shade(top, -28), bot = a.bottom;
+      const bs = dress ? 'none' : a.bottomStyle;
+      const short = a.topStyle === 'tee' || dress;
+
+      // legs: skin underneath, clothing over it
+      const legCloth = x => bs === 'pants' ? `<rect x="${x}" y="168" width="14" height="80" rx="7" fill="${bot}"/>`
+        : bs === 'shorts' ? `<rect x="${x}" y="168" width="14" height="34" rx="6" fill="${bot}"/>` : '';
+      const leg = (cls, x, sx) => `<g class="av-leg ${cls}"><rect x="${x + 1}" y="170" width="12" height="76" rx="6" fill="${skin}"/>${legCloth(x)}<ellipse cx="${sx}" cy="249" rx="12" ry="6.5" fill="${a.shoes}" stroke="#00000022"/></g>`;
+
+      const torso = fem
+        ? 'M39,106 Q39,92 53,90 L67,90 Q81,92 81,106 Q80,124 75,136 Q81,154 85,174 Q60,182 35,174 Q39,154 45,136 Q40,124 39,106 Z'
+        : 'M36,106 Q36,92 52,90 L68,90 Q84,92 84,106 L86,174 Q60,182 34,174 Z';
+      const ax = fem ? [32, 77] : [30, 77], aw = fem ? 11.5 : 13;
+      const sleeve = x => short
+        ? `<rect x="${x}" y="98" width="${aw}" height="58" rx="${aw / 2}" fill="${skin}"/><rect x="${x - 1}" y="96" width="${aw + 2}" height="24" rx="${aw / 2}" fill="${top}"/>`
+        : `<rect x="${x}" y="98" width="${aw}" height="58" rx="${aw / 2}" fill="${top}"/>${a.topStyle === 'sweater' || a.topStyle === 'hoodie' ? `<rect x="${x}" y="148" width="${aw}" height="6" rx="2" fill="${topDk}"/>` : ''}`;
+
+      let hips = bs === 'pants' || bs === 'shorts' ? `<path d="M44,164 L76,164 L78,182 L42,182 Z" fill="${bot}"/>` : '';
+      if (bs === 'skirt') hips = `<path d="M43,162 L77,162 L90,212 Q60,220 30,212 Z" fill="${bot}"/><path d="M43,166 L77,166" stroke="${shade(bot, -30)}" stroke-width="3"/>`;
+
+      // garment details layered on the torso
+      let under = '', detail = '', over = '';
+      switch (a.topStyle) {
+        case 'hoodie':
+          under = `<path d="M42,94 Q60,78 78,94 Q72,100 60,100 Q48,100 42,94 Z" fill="${topDk}"/>`;
+          detail = `<path d="M46,140 L74,140 L72,158 L48,158 Z" fill="${topDk}" opacity=".55"/><path d="M55,96 L54,116 M65,96 L66,116" stroke="#F4F4F0" stroke-width="1.6" stroke-linecap="round"/>`; break;
+        case 'shirt':
+          detail = `<path d="M52,90 L60,102 L68,90 L72,96 L60,106 L48,96 Z" fill="#F8F8F4"/><path d="M60,104 L60,172" stroke="${topDk}" stroke-width="1.4"/>${[118, 134, 150].map(y => `<circle cx="62.5" cy="${y}" r="1.6" fill="#F8F8F4"/>`).join('')}<rect x="65" y="112" width="10" height="9" rx="2" fill="${topDk}" opacity=".5"/>`; break;
+        case 'jacket':
+          detail = `<path d="M52,90 L68,90 L66,176 L54,176 Z" fill="#F4F4F0"/><path d="M52,90 L58,112 L54,176 M68,90 L62,112 L66,176" fill="none" stroke="${topDk}" stroke-width="2.4"/><rect x="40" y="150" width="9" height="3" rx="1.5" fill="${topDk}"/><rect x="71" y="150" width="9" height="3" rx="1.5" fill="${topDk}"/>`; break;
+        case 'sweater':
+          detail = `<path d="M38,170 Q60,177 84,170" stroke="${topDk}" stroke-width="5" fill="none"/>`; break;
+        case 'kurta':
+          over = `<path d="M${fem ? 37 : 35},150 L${fem ? 83 : 85},150 L88,200 Q60,206 32,200 Z" fill="${top}"/><path d="M60,92 L60,124" stroke="${topDk}" stroke-width="1.6"/>${[100, 110, 120].map(y => `<circle cx="60" cy="${y}" r="1.4" fill="${shade(top, 60)}"/>`).join('')}<path d="M34,196 Q60,203 86,196" stroke="${shade(top, 50)}" stroke-width="2.5" fill="none" stroke-dasharray="3 3"/>`; break;
+        case 'dress':
+          over = `<path d="M${fem ? 45 : 42},134 L${fem ? 75 : 78},134 L96,214 Q60,224 24,214 Z" fill="${top}"/><path d="M${fem ? 45 : 42},136 L${fem ? 75 : 78},136" stroke="${topDk}" stroke-width="4"/>`; break;
+        default: // tee
+          detail = `<path d="M52,90 Q60,98 68,90" fill="none" stroke="#00000022" stroke-width="3"/>`;
+      }
+
+      const eyes = fem
+        ? `<circle cx="50" cy="58" r="3.4" fill="#1E1A24"/><circle cx="70" cy="58" r="3.4" fill="#1E1A24"/><path d="M45.5,54.5 L44,52.6 M47.5,53.4 L46.8,51.2 M74.5,54.5 L76,52.6 M72.5,53.4 L73.2,51.2" stroke="#1E1A24" stroke-width="1.4" stroke-linecap="round"/>`
+        : `<circle cx="50" cy="58" r="3.3" fill="#1E1A24"/><circle cx="70" cy="58" r="3.3" fill="#1E1A24"/>`;
+      const mouth = fem ? `<path d="M53,68 Q60,74 67,68" fill="none" stroke="#C2475B" stroke-width="2.8" stroke-linecap="round"/>`
+        : `<path d="M53,68 Q60,74 67,68" fill="none" stroke="#7A3B2E" stroke-width="2.6" stroke-linecap="round"/>`;
+
       this.svg.innerHTML = `
         <ellipse cx="60" cy="256" rx="34" ry="6" fill="#1A1430" opacity=".16"/>
         <g class="av-body-anim"><g class="av-sitter">
-          <g class="av-leg av-leg-l"><rect x="45" y="168" width="14" height="80" rx="7" fill="${a.bottom}"/><ellipse cx="50" cy="249" rx="12" ry="6.5" fill="${a.shoes}" stroke="#00000022"/></g>
-          <g class="av-leg av-leg-r"><rect x="61" y="168" width="14" height="80" rx="7" fill="${a.bottom}"/><ellipse cx="70" cy="249" rx="12" ry="6.5" fill="${a.shoes}" stroke="#00000022"/></g>
-          <path d="M44,164 L76,164 L78,182 L42,182 Z" fill="${a.bottom}"/>
+          ${leg('av-leg-l', 45, 50)}
+          ${leg('av-leg-r', 61, 70)}
+          ${hips}
           ${h.back}
+          ${under}
           <rect x="54" y="78" width="12" height="16" rx="5" fill="${skin}"/>
-          <path d="M36,106 Q36,92 52,90 L68,90 Q84,92 84,106 L86,174 Q60,182 34,174 Z" fill="${a.top}"/>
-          <path d="M52,90 Q60,98 68,90" fill="none" stroke="#00000022" stroke-width="3"/>
-          <g class="av-arm av-arm-l"><rect x="30" y="98" width="13" height="58" rx="6.5" fill="${a.top}"/><circle cx="36.5" cy="160" r="7" fill="${skin}"/></g>
-          <g class="av-arm av-arm-r"><rect x="77" y="98" width="13" height="58" rx="6.5" fill="${a.top}"/><circle cx="83.5" cy="160" r="7" fill="${skin}"/>
+          <path d="${torso}" fill="${top}"/>
+          ${detail}
+          ${over}
+          ${a.necklace ? '<path d="M52,92 Q60,104 68,92" fill="none" stroke="#E2B53A" stroke-width="1.6"/><circle cx="60" cy="101" r="2.4" fill="#E2B53A"/>' : ''}
+          <g class="av-arm av-arm-l">${sleeve(ax[0])}<circle cx="${ax[0] + aw / 2}" cy="160" r="${fem ? 6.4 : 7}" fill="${skin}"/></g>
+          <g class="av-arm av-arm-r">${sleeve(ax[1])}<circle cx="${ax[1] + aw / 2}" cy="160" r="${fem ? 6.4 : 7}" fill="${skin}"/>
             <g class="av-phone"><rect x="76" y="160" width="15" height="24" rx="3" fill="#20252E"/><rect x="78.5" y="163" width="10" height="16" rx="2" fill="#7FD3FF"/></g></g>
           <circle cx="60" cy="54" r="27" fill="${skin}"/>
           <circle cx="33" cy="58" r="5" fill="${skin}"/><circle cx="87" cy="58" r="5" fill="${skin}"/>
+          ${a.earrings ? '<circle cx="33" cy="65" r="2.6" fill="#E2B53A"/><circle cx="87" cy="65" r="2.6" fill="#E2B53A"/>' : ''}
           ${h.front}
-          <circle cx="50" cy="58" r="3.3" fill="#1E1A24"/><circle cx="70" cy="58" r="3.3" fill="#1E1A24"/>
+          ${eyes}
           <circle cx="51" cy="57" r="1" fill="#FFF"/><circle cx="71" cy="57" r="1" fill="#FFF"/>
-          <ellipse cx="44" cy="67" rx="5" ry="3" fill="#FF8FA8" opacity=".45"/><ellipse cx="76" cy="67" rx="5" ry="3" fill="#FF8FA8" opacity=".45"/>
-          <path d="M53,68 Q60,74 67,68" fill="none" stroke="#7A3B2E" stroke-width="2.6" stroke-linecap="round"/>
+          <ellipse cx="44" cy="67" rx="5" ry="3" fill="#FF8FA8" opacity="${fem ? 0.6 : 0.45}"/><ellipse cx="76" cy="67" rx="5" ry="3" fill="#FF8FA8" opacity="${fem ? 0.6 : 0.45}"/>
+          ${mouth}
           ${a.glasses ? '<g fill="none" stroke="#2B2B33" stroke-width="2.4"><circle cx="50" cy="58" r="8"/><circle cx="70" cy="58" r="8"/><path d="M58,58 L62,58"/></g>' : ''}
+          ${a.hat ? `<path d="M32,44 C32,18 88,18 88,44 Z" fill="${top}"/><path d="M84,42 Q100,42 104,48 L84,48 Z" fill="${topDk}"/><circle cx="60" cy="22" r="3" fill="${topDk}"/>` : ''}
         </g></g>`;
     }
 
@@ -3379,7 +3476,7 @@ body.onboarding { overflow: hidden; }
     }
   }
 
-  Avatar.SKINS = SKINS; Avatar.HAIR_STYLES = HAIR_STYLES; Avatar.HAIR_COLORS = HAIR_COLORS; Avatar.TOPS = TOPS; Avatar.BOTTOMS = BOTTOMS;
+  Object.assign(Avatar, { SKINS, BODIES, HAIR_STYLES, HAIR_COLORS, TOPS, BOTTOMS, SHOES, TOP_STYLES, BOTTOM_STYLES, LABELS });
   M.Avatar = Avatar;
 })(window.Momentum = window.Momentum || {});
 
@@ -3686,6 +3783,7 @@ body.onboarding { overflow: hidden; }
         if (a === 'take') takeDose(key); else if (a === 'skip') skipDose(key); else if (a === 'undo') undo('dose', key);
       });
       M.bus.on('store', render);
+      M.bus.on('avatar', () => { if (avatar) { avatar.render(); avatar.pose('wave', 1600); } });
       render();
       setInterval(() => { if (!document.hidden) renderDoses(); }, 60000);
     },
@@ -4116,34 +4214,54 @@ body.onboarding { overflow: hidden; }
   /* ---------------- avatar ---------------- */
   let avPrev = null;
   function renderAvatar() {
-    const A = M.Avatar, a = S().avatar;
+    const A = M.Avatar, a = Object.assign({ body: 'male', topStyle: 'sweater', bottomStyle: 'pants' }, S().avatar);
     const host = $('avatar-opts');
     host.innerHTML = '';
     const group = (title, build) => { const g = U.el('div', { class: 'opt-group' }); g.appendChild(U.el('h4', null, title)); build(g); host.appendChild(g); };
-    const sw = (g, list, key, idx) => {
+    const sw = (g, list, key, idx, label) => {
       const w = U.el('div', { class: 'swatches' });
       list.forEach((c, i) => {
         const v = idx ? i : c;
-        const b = U.el('button', { class: 'swatch', type: 'button', 'aria-label': `${title(key)} option ${i + 1}`, 'aria-pressed': String(a[key] === v) });
+        const b = U.el('button', { class: 'swatch', type: 'button', 'aria-label': `${label} option ${i + 1}`, 'aria-pressed': String(a[key] === v) });
         b.style.background = c;
         b.addEventListener('click', () => setAv(key, v));
         w.appendChild(b);
       });
       g.appendChild(w);
     };
-    const title = k => ({ skin: 'Skin tone', hairColor: 'Hair colour', top: 'Top', bottom: 'Bottoms' })[k];
-    group('Skin tone', g => sw(g, A.SKINS, 'skin', true));
-    group('Hair', g => {
-      const r = U.el('div', { class: 'row' });
-      A.HAIR_STYLES.forEach(h => { const b = U.el('button', { class: 'chip', type: 'button', 'aria-pressed': String(a.hairStyle === h) }, h[0].toUpperCase() + h.slice(1)); b.addEventListener('click', () => setAv('hairStyle', h)); r.appendChild(b); });
-      g.appendChild(r); g.appendChild(U.el('div', { style: 'height:8px' })); sw(g, A.HAIR_COLORS, 'hairColor');
+    const chips = (g, list, key, disabled) => {
+      const r = U.el('div', { class: 'row chip-row' });
+      list.forEach(v => {
+        const b = U.el('button', { class: 'chip', type: 'button', 'aria-pressed': String(a[key] === v) }, A.LABELS[v] || v);
+        if (disabled) b.disabled = true;
+        b.addEventListener('click', () => setAv(key, v));
+        r.appendChild(b);
+      });
+      g.appendChild(r);
+    };
+    const gap = g => g.appendChild(U.el('div', { style: 'height:8px' }));
+    group('Body', g => chips(g, A.BODIES, 'body'));
+    group('Skin tone', g => sw(g, A.SKINS, 'skin', true, 'Skin tone'));
+    group('Hair', g => { chips(g, A.HAIR_STYLES, 'hairStyle'); gap(g); sw(g, A.HAIR_COLORS, 'hairColor', false, 'Hair colour'); });
+    group('Top', g => { chips(g, A.TOP_STYLES, 'topStyle'); gap(g); sw(g, A.TOPS, 'top', false, 'Top colour'); });
+    group(a.topStyle === 'dress' ? 'Bottoms (hidden by the dress)' : 'Bottoms', g => { chips(g, A.BOTTOM_STYLES, 'bottomStyle', a.topStyle === 'dress'); gap(g); sw(g, A.BOTTOMS, 'bottom', false, 'Bottoms colour'); });
+    group('Shoes', g => sw(g, A.SHOES, 'shoes', false, 'Shoes colour'));
+    group('Extras', g => {
+      const r = U.el('div', { class: 'row chip-row' });
+      [['glasses', 'Glasses'], ['hat', 'Cap'], ['earrings', 'Earrings'], ['necklace', 'Necklace']].forEach(([k, l]) => {
+        const b = U.el('button', { class: 'chip', type: 'button', 'aria-pressed': String(!!a[k]) }, l);
+        b.addEventListener('click', () => setAv(k, !a[k]));
+        r.appendChild(b);
+      });
+      g.appendChild(r);
     });
-    group('Top', g => sw(g, A.TOPS, 'top'));
-    group('Bottoms', g => sw(g, A.BOTTOMS, 'bottom'));
-    group('Extras', g => { const b = U.el('button', { class: 'chip', type: 'button', 'aria-pressed': String(!!a.glasses) }, 'Glasses'); b.addEventListener('click', () => setAv('glasses', !a.glasses)); g.appendChild(b); });
   }
   function setAv(k, v) {
-    M.Store.update(s => { s.avatar[k] = v; });
+    M.Store.update(s => {
+      s.avatar[k] = v;
+      if (k === 'body' && v === 'female' && ['short', 'buzz'].includes(s.avatar.hairStyle)) s.avatar.hairStyle = 'long';
+      if (k === 'body' && v === 'male' && ['long', 'bob', 'ponytail', 'braids', 'bun'].includes(s.avatar.hairStyle)) s.avatar.hairStyle = 'short';
+    });
     avPrev.render(); renderAvatar();
     if (M.Today.avatar) { M.Today.avatar.render(); M.Today.avatar.pose('wave', 1500); }
   }
@@ -4180,7 +4298,7 @@ body.onboarding { overflow: hidden; }
     const conf = $('reset-confirm');
     $('btn-reset').addEventListener('click', () => { conf.hidden = false; });
     $('btn-reset-no').addEventListener('click', () => { conf.hidden = true; });
-    $('btn-reset-yes').addEventListener('click', () => { M.Store.reset(); location.hash = '#today'; location.reload(); });
+    $('btn-reset-yes').addEventListener('click', async () => { if (M.Cloud) await M.Cloud.deleteMine(); M.Store.reset(); location.hash = '#today'; location.reload(); });
   }
 
   function renderProfile() {
@@ -4194,18 +4312,17 @@ body.onboarding { overflow: hidden; }
     const p = S().profile || {};
     const node = U.el('form', { class: 'form', novalidate: '' }, `
       <div class="field"><label for="pe-name">Name</label><input id="pe-name" type="text" maxlength="40" autocomplete="name"></div>
-      <div class="field"><label for="pe-email">Email</label><input id="pe-email" type="email" maxlength="80" autocomplete="email" style="width:100%;background:var(--surface-2);border:1.5px solid transparent;border-radius:12px;padding:9px 12px"></div>
+      <p class="muted small" id="pe-email"></p>
       <p class="field-err" id="pe-err" hidden></p>
       <div class="row"><button class="btn btn-primary" type="submit">Save</button><button class="btn btn-ghost" type="button" id="pe-cancel">Cancel</button></div>`);
     node.querySelector('#pe-name').value = p.name || '';
-    node.querySelector('#pe-email').value = p.email || '';
+    node.querySelector('#pe-email').textContent = 'Signed in as ' + ((M.Cloud && M.Cloud.user && M.Cloud.user.email) || p.email || '');
     node.querySelector('#pe-cancel').addEventListener('click', () => M.UI.closeSheet());
     node.addEventListener('submit', e => {
       e.preventDefault();
-      const nm = node.querySelector('#pe-name').value.trim(), em = node.querySelector('#pe-email').value.trim();
+      const nm = node.querySelector('#pe-name').value.trim(), em = p.email || '';
       const err = node.querySelector('#pe-err');
       if (!nm) { err.textContent = 'Please enter your name.'; err.hidden = false; return; }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { err.textContent = "That email doesn't look right."; err.hidden = false; return; }
       M.Store.update(s => { s.profile = Object.assign({}, s.profile, { name: nm, email: em }); });
       M.UI.closeSheet(); M.UI.toast('Profile updated');
     });
@@ -4224,12 +4341,81 @@ body.onboarding { overflow: hidden; }
       M.bus.on('store', () => { $('btn-clear-sample').hidden = !S().sample; });
       $('btn-clear-sample').hidden = !S().sample;
       renderProfile(); M.bus.on('store', renderProfile);
+      M.bus.on('avatar', () => { avPrev.render(); renderAvatar(); });
       $('pf-edit').addEventListener('click', editProfile);
+      $('pf-logout').addEventListener('click', () => M.UI.sheet('Log out of MOMENTUM?', { text: 'Your progress is saved to your account. Log back in any time with your email and password.', options: [
+        { title: 'Log out', desc: 'You can log back in on this or any device.', onPick: async () => { if (M.Cloud) { await M.Cloud.push(); await M.Cloud.logOut(); } M.Store.reset(); location.hash = '#today'; location.reload(); } },
+        { title: 'Stay logged in', desc: '' }] }));
     },
     onShow() { if (avPrev) avPrev.pose('wave', 1500); }
   };
 })(window.Momentum = window.Momentum || {});
 
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* Cloud accounts: Supabase auth + one row of app data per user (read by the admin portal). */
+(function (M) {
+  'use strict';
+  const URL = 'https://jjekohxdlpojvkmxbzcn.supabase.co', KEY = 'sb_publishable_t8LA6oC_XRIGLFz8Wcvq_g_MIrzYfKA';
+  let sb = null, user = null, timer = null;
+  try { if (window.supabase && URL.indexOf('https://') === 0) sb = window.supabase.createClient(URL, KEY, { auth: { persistSession: true, storageKey: 'momentum.auth' } }); } catch (e) { sb = null; }
+
+  const doneToday = s => { const d = s.log && s.log[M.util.today()]; return d ? Object.values(d.tasks || {}).filter(v => v === 'done').length : 0; };
+  const takenToday = s => { const d = s.log && s.log[M.util.today()]; return d ? Object.values(d.doses || {}).filter(v => v === 'taken').length : 0; };
+
+  const C = M.Cloud = {
+    get ready() { return !!sb; },
+    get user() { return user; },
+    async init() {
+      if (!sb) return null;
+      try { const { data } = await sb.auth.getSession(); user = data.session ? data.session.user : null; } catch (e) { user = null; }
+      sb.auth.onAuthStateChange((_e, s) => { user = s ? s.user : null; });
+      return user;
+    },
+    async signUp(email, password, name) {
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name } } });
+      if (error) throw error;
+      if (!data.session) throw new Error('Check your inbox to confirm your email, then log in.');
+      user = data.user; return user;
+    },
+    async logIn(email, password) {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      user = data.user; return user;
+    },
+    async load() {
+      const { data, error } = await sb.from('momentum_users').select('data').eq('id', user.id).maybeSingle();
+      if (error) throw error;
+      return data ? data.data : null;
+    },
+    row() {
+      const s = M.Store.state, p = s.profile || {};
+      return {
+        id: user.id, email: user.email, name: p.name || (user.user_metadata || {}).name || '',
+        goals: p.goals || [], plan: (s.plan || {}).id || 'basic', points: s.points | 0, lifetime: s.lifetime | 0,
+        tasks_count: (s.tasks || []).length, meds_count: (s.meds || []).length,
+        done_today: doneToday(s), doses_today: takenToday(s),
+        avatar: s.avatar || {}, data: s, updated_at: new Date().toISOString(), last_seen: new Date().toISOString()
+      };
+    },
+    async push() {
+      if (!sb || !user) return;
+      clearTimeout(timer);
+      try { const { error } = await sb.from('momentum_users').upsert(C.row()); if (error) console.warn('MOMENTUM sync:', error.message); } catch (e) { /* offline: next change retries */ }
+    },
+    schedule() { if (!sb || !user) return; clearTimeout(timer); timer = setTimeout(C.push, 1500); },
+    async logOut() { if (sb) { try { await sb.auth.signOut(); } catch (e) { /* ignore */ } } user = null; },
+    async deleteMine() {
+      if (sb && user) { try { await sb.from('momentum_users').delete().eq('id', user.id); } catch (e) { /* ignore */ } }
+      await C.logOut();
+    }
+  };
+  M.bus.on('store', () => C.schedule());
+  M.bus.on('points', () => C.schedule());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) C.push(); });
+  window.addEventListener('online', () => C.push());
+})(window.Momentum = window.Momentum || {});
 </script>
 <script>
 /* First-launch onboarding: meet MOMO, create your account, pick goals and first tasks. */
@@ -4277,11 +4463,11 @@ body.onboarding { overflow: hidden; }
   const PTS = { s: 10, m: 20, l: 35 };
   const WELCOME_PTS = 100;
 
-  let root, body, step = 0, momo = null, avatar = null, onDone = null;
-  const data = { name: '', email: '', goals: [], picks: {}, med: { name: '', dose: '', time: '09:00' } };
+  let root, body, step = 0, momo = null, avatar = null, onDone = null, authOnly = false;
+  const data = { mode: 'signup', name: '', email: '', goals: [], picks: {}, med: { name: '', dose: '', time: '09:00' } };
 
   const first = () => (data.name.trim().split(/\s+/)[0] || 'friend');
-  const STEPS = [welcome, how, account, goals, tasks, ready];
+  let STEPS = [welcome, how, account, look, goals, tasks, ready];
 
   function mountMomo(host, emotion, label) {
     if (momo) { momo.destroy(); momo = null; }
@@ -4335,41 +4521,119 @@ body.onboarding { overflow: hidden; }
     s.querySelector('[data-next]').addEventListener('click', next);
   }
 
-  /* 3. Create account */
+  /* 3. Create account / log in */
   function account() {
+    const login = data.mode === 'login';
     const s = view(`
       <div class="ob-stage sm"><div class="ob-momo"></div></div>
-      <h1 class="ob-h">Create your account</h1>
-      <p class="ob-sub">First, what should I call you?</p>
+      <div class="ob-tabs" role="tablist"><button type="button" role="tab" data-mode="signup" aria-selected="${!login}">Create account</button><button type="button" role="tab" data-mode="login" aria-selected="${login}">Log in</button></div>
+      <h1 class="ob-h">${login ? 'Welcome back!' : 'Create your account'}</h1>
+      <p class="ob-sub">${login ? 'Log in to pick up right where you left off.' : 'Your progress is saved to your account, so it is safe on any device.'}</p>
       <form class="ob-form" novalidate>
-        <div class="field"><label for="ob-name">Your name</label><input id="ob-name" type="text" autocomplete="name" maxlength="40" placeholder="e.g. Priya Sharma" required><p class="field-err" id="ob-name-err" hidden>Please tell me your name.</p></div>
-        <div class="field"><label for="ob-email">Email</label><input id="ob-email" type="email" inputmode="email" autocomplete="email" maxlength="80" placeholder="you@example.com" required><p class="field-err" id="ob-email-err" hidden>That email doesn't look right.</p></div>
-        <label class="ob-check"><input type="checkbox" id="ob-agree"><span>I'm happy for MOMENTUM to save my tasks, points and settings on this device.</span></label>
-        <p class="field-err" id="ob-agree-err" hidden>Please tick the box to continue.</p>
-        <div class="ob-actions"><button class="btn btn-primary btn-lg" type="submit">Create account</button>
-          <p class="ob-local">Your account is stored privately on this device. Nothing is sent anywhere.</p></div>
+        ${login ? '' : `<div class="field"><label for="ob-name">Your name</label><input id="ob-name" type="text" autocomplete="name" maxlength="40" placeholder="e.g. Priya Sharma"><p class="field-err" data-err="name" hidden>Please tell me your name.</p></div>`}
+        <div class="field"><label for="ob-email">Email</label><input id="ob-email" type="email" inputmode="email" autocomplete="email" maxlength="80" placeholder="you@example.com"><p class="field-err" data-err="email" hidden>That email doesn't look right.</p></div>
+        <div class="field"><label for="ob-pass">Password</label><input id="ob-pass" type="password" autocomplete="${login ? 'current-password' : 'new-password'}" minlength="6" maxlength="72" placeholder="${login ? 'Your password' : 'At least 6 characters'}"><p class="field-err" data-err="pass" hidden>Use at least 6 characters.</p></div>
+        ${login ? '' : `<label class="ob-check"><input type="checkbox" id="ob-agree"><span>I agree that MOMENTUM saves my account and app activity (tasks, medicines, points and settings) online, where the MOMENTUM team can see it to run and support the app.</span></label><p class="field-err" data-err="agree" hidden>Please tick the box to continue.</p>`}
+        <p class="field-err ob-server" hidden></p>
+        <div class="ob-actions"><button class="btn btn-primary btn-lg" type="submit">${login ? 'Log in' : 'Create account'}</button></div>
       </form>`);
-    mountMomo(s.querySelector('.ob-momo'), 'curious', 'MOMO, curious');
-    const n = s.querySelector('#ob-name'), e = s.querySelector('#ob-email'), a = s.querySelector('#ob-agree');
-    n.value = data.name; e.value = data.email; a.checked = !!data.email;
-    n.addEventListener('input', () => { n.classList.remove('bad'); s.querySelector('#ob-name-err').hidden = true; if (momo) momo.talk(300); });
-    e.addEventListener('input', () => { e.classList.remove('bad'); s.querySelector('#ob-email-err').hidden = true; });
-    a.addEventListener('change', () => { s.querySelector('#ob-agree-err').hidden = true; });
-    s.querySelector('form').addEventListener('submit', ev => {
+    mountMomo(s.querySelector('.ob-momo'), login ? 'happy' : 'curious', 'MOMO');
+    s.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { if (data.mode !== b.dataset.mode) { data.mode = b.dataset.mode; render(0); } }));
+    const $f = id => s.querySelector('#' + id);
+    const err = (k, show) => { const x = s.querySelector(`[data-err="${k}"]`); if (x) x.hidden = !show; };
+    if ($f('ob-name')) $f('ob-name').value = data.name;
+    $f('ob-email').value = data.email;
+    s.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { i.classList.remove('bad'); s.querySelectorAll('.field-err').forEach(x => { x.hidden = true; }); }));
+    const srv = s.querySelector('.ob-server');
+    s.querySelector('form').addEventListener('submit', async ev => {
       ev.preventDefault();
-      const nm = n.value.trim(), em = e.value.trim();
-      const okN = nm.length >= 1, okE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em), okA = a.checked;
-      n.classList.toggle('bad', !okN); s.querySelector('#ob-name-err').hidden = okN;
-      e.classList.toggle('bad', !okE); s.querySelector('#ob-email-err').hidden = okE;
-      s.querySelector('#ob-agree-err').hidden = okA;
-      if (!okN) { n.focus(); return; } if (!okE) { e.focus(); return; } if (!okA) { a.focus(); return; }
-      data.name = nm; data.email = em;
-      next();
+      const nm = $f('ob-name') ? $f('ob-name').value.trim() : '', em = $f('ob-email').value.trim(), pw = $f('ob-pass').value;
+      const okN = login || nm.length >= 1, okE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em), okP = pw.length >= 6, okA = login || $f('ob-agree').checked;
+      err('name', !okN); err('email', !okE); err('pass', !okP); err('agree', !okA);
+      if (!okN) { $f('ob-name').classList.add('bad'); $f('ob-name').focus(); return; }
+      if (!okE) { $f('ob-email').classList.add('bad'); $f('ob-email').focus(); return; }
+      if (!okP) { $f('ob-pass').classList.add('bad'); $f('ob-pass').focus(); return; }
+      if (!okA) { $f('ob-agree').focus(); return; }
+      if (!M.Cloud || !M.Cloud.ready) { srv.textContent = "Can't reach MOMENTUM right now. Check your internet connection and try again."; srv.hidden = false; return; }
+      const btn = s.querySelector('[type="submit"]'); const label = btn.textContent;
+      btn.disabled = true; btn.textContent = login ? 'Logging in…' : 'Creating your account…';
+      try {
+        if (login) {
+          await M.Cloud.logIn(em, pw);
+          const saved = await M.Cloud.load();
+          if (saved && saved.onboarded) { M.Store.replace(saved); location.hash = '#today'; location.reload(); return; }
+          data.name = ((M.Cloud.user.user_metadata || {}).name) || em.split('@')[0]; data.email = em;
+        } else {
+          await M.Cloud.signUp(em, pw, nm);
+          data.name = nm; data.email = em;
+        }
+        if (authOnly) { finish(); return; }
+        next();
+      } catch (e) {
+        let m = (e && e.message) || 'Something went wrong. Please try again.';
+        if (/already registered|already exists/i.test(m)) m = 'An account with this email already exists. Tap "Log in" above.';
+        else if (/invalid login credentials/i.test(m)) m = 'That email and password do not match.';
+        else if (/fetch|network/i.test(m)) m = "Can't reach MOMENTUM right now. Check your internet connection and try again.";
+        srv.textContent = m; srv.hidden = false;
+        btn.disabled = false; btn.textContent = label;
+      }
     });
-    setTimeout(() => { if (!data.name) n.focus(); }, 350);
+    setTimeout(() => { const f = $f('ob-name') && !data.name ? $f('ob-name') : $f('ob-email'); if (f) f.focus(); }, 350);
   }
 
-  /* 4. Goals */
+  /* 4. Look */
+  function look() {
+    const A = M.Avatar;
+    const s = view(`
+      <h1 class="ob-h">Make your look</h1>
+      <p class="ob-sub">This is you on the app. You can dress up more later in Account.</p>
+      <div class="ob-look">
+        <div class="ob-look-stage"></div>
+        <div class="ob-look-opts">
+          <p class="ob-group">I am</p><div class="ob-seg" data-k="body"></div>
+          <p class="ob-group">Skin tone</p><div class="swatches" data-k="skin"></div>
+          <p class="ob-group">Hair</p><div class="ob-seg wrap" data-k="hairStyle"></div>
+          <p class="ob-group">Outfit</p><div class="ob-seg wrap" data-k="topStyle"></div>
+        </div>
+      </div>
+      <div class="ob-actions"><button class="btn btn-primary btn-lg" type="button" data-next>Looks good</button></div>`);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 120 270'); svg.setAttribute('aria-hidden', 'true');
+    s.querySelector('.ob-look-stage').appendChild(svg);
+    const av = new M.Avatar(svg, { x: 60, y: 262, scale: 1 });
+    const opts = {
+      body: [['male', 'Male'], ['female', 'Female']],
+      hairStyle: () => (st().avatar.body === 'female' ? ['long', 'bob', 'ponytail', 'bun', 'braids', 'curly', 'short'] : ['short', 'buzz', 'curly', 'long', 'bun', 'ponytail']).map(v => [v, A.LABELS[v]]),
+      topStyle: () => (st().avatar.body === 'female' ? ['tee', 'dress', 'kurta', 'hoodie', 'jacket'] : ['tee', 'shirt', 'kurta', 'hoodie', 'jacket']).map(v => [v, A.LABELS[v]])
+    };
+    const paint = () => {
+      const a = st().avatar;
+      s.querySelectorAll('.ob-seg').forEach(box => {
+        const k = box.dataset.k, list = typeof opts[k] === 'function' ? opts[k]() : opts[k];
+        box.innerHTML = list.map(([v, l]) => `<button type="button" class="chip" data-v="${v}" aria-pressed="${a[k] === v}">${l}</button>`).join('');
+      });
+      const sk = s.querySelector('[data-k="skin"]');
+      sk.innerHTML = A.SKINS.map((c, i) => `<button type="button" class="swatch" data-v="${i}" style="background:${c}" aria-label="Skin tone ${i + 1}" aria-pressed="${a.skin === i}"></button>`).join('');
+      av.render();
+    };
+    s.querySelector('.ob-look-opts').addEventListener('click', e => {
+      const b = e.target.closest('[data-v]'); if (!b) return;
+      const k = b.parentElement.dataset.k; let v = b.dataset.v; if (k === 'skin') v = +v;
+      M.Store.update(x => {
+        x.avatar[k] = v;
+        if (k === 'body') {
+          if (v === 'female') { x.avatar.hairStyle = 'long'; x.avatar.topStyle = 'tee'; x.avatar.bottomStyle = 'skirt'; x.avatar.top = '#FF8FB1'; x.avatar.earrings = true; }
+          else { x.avatar.hairStyle = 'short'; x.avatar.topStyle = 'tee'; x.avatar.bottomStyle = 'pants'; x.avatar.top = '#5468FF'; x.avatar.earrings = false; }
+        }
+        if (k === 'topStyle' && v !== 'dress' && x.avatar.bottomStyle === undefined) x.avatar.bottomStyle = 'pants';
+      });
+      av.pose('wave', 900); paint();
+    });
+    paint();
+    s.querySelector('[data-next]').addEventListener('click', next);
+  }
+
+  /* 5. Goals */
   function goals() {
     const s = view(`
       <div class="ob-bubble">Nice to meet you, ${U.esc(first())}! 💚</div>
@@ -4452,6 +4716,11 @@ body.onboarding { overflow: hidden; }
 
   function finish() {
     const today = U.today();
+    if (authOnly) {
+      M.Store.update(s => { s.profile = Object.assign({ goals: [], createdAt: new Date().toISOString() }, s.profile, { name: data.name || (s.profile || {}).name, email: data.email }); });
+      if (M.Cloud) M.Cloud.push();
+      close(); return;
+    }
     if (st().sample) M.Store.clearSample();
     M.Store.update(s => {
       s.profile = { name: data.name, email: data.email, goals: data.goals.slice(), createdAt: new Date().toISOString() };
@@ -4463,10 +4732,15 @@ body.onboarding { overflow: hidden; }
       if (data.med.name) s.meds.push({ id: U.uid('m'), name: data.med.name, dose: data.med.dose || '1 dose', times: [data.med.time || '09:00'], note: '', addedOn: today, paused: false });
     });
     M.Store.addPoints(WELCOME_PTS, 'Welcome to MOMENTUM', 'earn');
+    if (M.Cloud) M.Cloud.push();
+    close();
+  }
+  function close() {
     root.classList.add('leaving');
     setTimeout(() => {
       if (momo) { momo.destroy(); momo = null; }
       root.remove(); document.body.classList.remove('onboarding');
+      M.bus.emit('avatar');
       const app = document.querySelector('.app'); if (app) app.removeAttribute('inert');
       if (location.hash !== '#today') location.hash = '#today';
       if (onDone) onDone();
@@ -4475,8 +4749,10 @@ body.onboarding { overflow: hidden; }
 
   M.Onboard = {
     needed() { return !st().onboarded; },
-    start(done) {
+    start(done, opts) {
       onDone = done;
+      authOnly = !!(opts && opts.authOnly);
+      if (authOnly) data.mode = 'login';
       data.name = (st().profile && st().profile.name) || '';
       document.body.classList.add('onboarding');
       const app = document.querySelector('.app'); if (app) app.setAttribute('inert', '');
@@ -4485,6 +4761,7 @@ body.onboarding { overflow: hidden; }
       body = root.querySelector('.ob-body');
       root.querySelector('.ob-back').addEventListener('click', () => { if (step > 0) go(step - 1); });
       document.body.appendChild(root);
+      STEPS = authOnly ? [account] : [welcome, how, account, look, goals, tasks, ready];
       step = 0; render(1);
     }
   };
@@ -4564,6 +4841,16 @@ body.onboarding { overflow: hidden; }
     show((location.hash || '#today').slice(1));
 
     const prev = M.Store.state.lastVisit;
+    const welcomeBack = () => { current = null; show('today'); renderHeader(true); M.Today.render(); };
+    const cloudCheck = () => {
+      if (!M.Cloud || !M.Cloud.ready || M.Onboard.needed()) return;
+      M.Cloud.init().then(u => {
+        if (u) { M.Cloud.push(); return; }
+        if (M.Today.momo) M.Today.momo.setActive(false);
+        M.Onboard.start(() => { welcomeBack(); if (M.Today.momo) M.Today.momo.setActive(S().companion); }, { authOnly: true });
+      });
+    };
+    if (M.Cloud && M.Cloud.ready) M.Cloud.init();
     if (M.Onboard && M.Onboard.needed()) {
       if (M.Today.momo) M.Today.momo.setActive(false);
       M.Onboard.start(() => {
@@ -4571,7 +4858,7 @@ body.onboarding { overflow: hidden; }
         const nm = ((M.Store.state.profile || {}).name || '').split(/\s+/)[0];
         if (S().companion) setTimeout(() => M.Today.brain.say(`Welcome aboard${nm ? ', ' + nm : ''}! Let's start with something tiny.`), 600);
       });
-    } else if (S().companion) setTimeout(() => M.Today.brain.greet(prev), 700);
+    } else { if (S().companion) setTimeout(() => M.Today.brain.greet(prev), 700); cloudCheck(); }
     M.Store.update(s => { s.lastVisit = new Date().toISOString(); });
   }
 
