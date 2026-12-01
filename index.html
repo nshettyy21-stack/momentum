@@ -638,7 +638,7 @@ body.onboarding { overflow: hidden; }
 .ob::before { content: ""; position: fixed; inset: -20% -20% auto; height: 70%; background: radial-gradient(closest-side, color-mix(in srgb, var(--lime) 34%, transparent), transparent); pointer-events: none; opacity: .55; }
 .ob.leaving { animation: obOut .45s ease forwards; }
 @keyframes obOut { to { opacity: 0; transform: scale(1.03); visibility: hidden; } }
-.ob-top { position: sticky; top: calc(-1 * max(16px, env(safe-area-inset-top, 0px))); z-index: 2; background: var(--bg); padding-block: 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 460px; width: 100%; margin: 0 auto; min-height: 40px; }
+.ob-top { position: sticky; top: calc(-1 * max(16px, env(safe-area-inset-top, 0px))); z-index: 2; padding-block: 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 460px; width: 100%; margin: 0 auto; min-height: 40px; }
 .ob-back { background: none; border: 0; padding: 8px 4px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
 .ob-back[hidden] { display: block !important; visibility: hidden; }
 .ob-dots { display: flex; gap: 6px; }
