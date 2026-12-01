@@ -630,6 +630,102 @@ input:focus, select:focus { border-color: var(--lime-deep); outline: none; }
 
 .reduce-motion .av-svg * { animation: none !important; }
 
+
+/* ---------------- first-launch onboarding ---------------- */
+body.onboarding { overflow: hidden; }
+.ob { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) max(18px, env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px)); }
+.ob::before { content: ""; position: fixed; inset: -20% -20% auto; height: 70%; background: radial-gradient(closest-side, color-mix(in srgb, var(--lime) 34%, transparent), transparent); pointer-events: none; opacity: .55; }
+.ob.leaving { animation: obOut .45s ease forwards; }
+@keyframes obOut { to { opacity: 0; transform: scale(1.03); visibility: hidden; } }
+.ob-top { position: sticky; top: calc(-1 * max(16px, env(safe-area-inset-top, 0px))); z-index: 2; background: var(--bg); padding-block: 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 460px; width: 100%; margin: 0 auto; min-height: 40px; }
+.ob-back { background: none; border: 0; padding: 8px 4px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+.ob-back[hidden] { display: block !important; visibility: hidden; }
+.ob-dots { display: flex; gap: 6px; }
+.ob-dots i { width: 8px; height: 8px; border-radius: 99px; background: var(--line); transition: width .3s, background .3s; }
+.ob-dots i.on { width: 22px; background: var(--lime-deep); }
+.ob-dots i.done { background: var(--lime-deep); opacity: .5; }
+.ob-skip { visibility: hidden; width: 44px; }
+.ob-body { position: relative; flex: 1; display: flex; flex-direction: column; max-width: 460px; width: 100%; margin: 0 auto; }
+.ob-step { display: flex; flex-direction: column; flex: 1; gap: 16px; animation: obIn .45s cubic-bezier(.2,.8,.2,1); }
+.ob.back .ob-step { animation-name: obInBack; }
+@keyframes obIn { from { opacity: 0; transform: translateX(28px); } }
+@keyframes obInBack { from { opacity: 0; transform: translateX(-28px); } }
+.ob-stage { position: relative; display: flex; justify-content: center; align-items: flex-end; height: 230px; margin-top: 8px; }
+.ob-stage.sm { height: 150px; }
+.ob-momo { width: 250px; height: 235px; }
+.ob-stage.sm .ob-momo { width: 160px; height: 150px; }
+.ob-momo .momo-svg { width: 100%; height: 100%; }
+.ob-av { width: 92px; height: 205px; margin-right: -24px; }
+.ob-av svg { width: 100%; height: 100%; }
+.ob-bubble { position: relative; align-self: center; max-width: 340px; background: var(--surface); color: var(--ink); border-radius: 20px; padding: 12px 18px; box-shadow: var(--shadow); font: 600 17px/1.35 var(--f-display); text-align: center; animation: bubble .5s .15s both cubic-bezier(.3,1.5,.5,1); }
+.ob-bubble::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 16px; height: 16px; background: inherit; transform: translateX(-50%) rotate(45deg); border-radius: 3px; }
+.ob-bubble.under::after { bottom: auto; top: -8px; }
+@keyframes bubble { from { opacity: 0; transform: scale(.7) translateY(10px); } }
+.ob-hero { text-align: center; }
+.ob-hero h1 { font-size: clamp(34px, 9vw, 46px); line-height: 1.05; letter-spacing: -.01em; }
+.ob-hero h1 em { font-style: normal; color: var(--lime-deep); }
+.ob-hero p { margin: 10px auto 0; max-width: 34ch; color: var(--ink-2); font-size: 16px; }
+.ob-h { font-size: clamp(26px, 6.5vw, 32px); line-height: 1.1; }
+.ob-sub { margin: -6px 0 0; color: var(--ink-2); }
+.ob-points { display: grid; gap: 10px; margin: 4px 0; padding: 0; list-style: none; }
+.ob-points li { display: flex; gap: 12px; align-items: center; background: var(--surface); border-radius: 16px; padding: 12px 14px; box-shadow: var(--shadow); animation: obIn .5s both; }
+.ob-points li:nth-child(2) { animation-delay: .08s; } .ob-points li:nth-child(3) { animation-delay: .16s; }
+.ob-points .ic { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; background: var(--surface-2); }
+.ob-points b { display: block; font-family: var(--f-display); font-weight: 600; font-size: 16px; }
+.ob-points span { color: var(--ink-2); font-size: 14px; }
+.ob-actions { margin-top: auto; display: grid; gap: 10px; padding-top: 18px; }
+.ob .btn-lg { padding: 15px 20px; font-size: 17px; border-radius: 16px; width: 100%; }
+.ob .btn-primary { box-shadow: 0 6px 18px color-mix(in srgb, var(--lime-deep) 35%, transparent); }
+.ob-link { background: none; border: 0; color: var(--ink-2); font-weight: 600; cursor: pointer; padding: 6px; }
+.ob-link:hover { color: var(--ink); text-decoration: underline; }
+.ob-form { display: grid; gap: 14px; }
+.ob input[type="text"], .ob input[type="email"], .ob input[type="time"] { width: 100%; background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 13px 14px; font-size: 16px; min-width: 0; }
+.ob input:focus { outline: none; border-color: var(--lime-deep); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lime) 35%, transparent); }
+.ob input.bad { border-color: var(--danger); }
+.ob .field label { font-size: 14px; }
+.ob .hint { margin: 0; font-size: 13px; color: var(--ink-2); }
+.ob .field-err { min-height: 0; }
+.ob-check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--ink-2); cursor: pointer; }
+.ob-check input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--lime-deep); flex: none; }
+.ob-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ob-chip { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; background: var(--surface); border: 2px solid transparent; border-radius: 18px; padding: 14px; cursor: pointer; box-shadow: var(--shadow); transition: transform .15s, border-color .2s, background .2s; }
+.ob-chip:active { transform: scale(.97); }
+.ob-chip .em { font-size: 26px; line-height: 1; margin-bottom: 6px; }
+.ob-chip b { font-family: var(--f-display); font-weight: 600; font-size: 16px; }
+.ob-chip span { font-size: 12.5px; color: var(--ink-2); }
+.ob-chip[aria-pressed="true"] { border-color: var(--lime-deep); background: color-mix(in srgb, var(--lime) 18%, var(--surface)); }
+.ob-chip[aria-pressed="true"]::after { content: "✓"; position: absolute; top: 10px; right: 12px; width: 22px; height: 22px; border-radius: 99px; background: var(--lime-deep); color: var(--surface); font-weight: 800; font-size: 13px; display: grid; place-items: center; animation: bubble .3s; }
+.ob-tasks { display: grid; gap: 8px; }
+.ob-task { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 2px solid transparent; border-radius: 16px; padding: 12px 14px; cursor: pointer; text-align: left; box-shadow: var(--shadow); width: 100%; transition: border-color .2s, background .2s; }
+.ob-task[aria-pressed="true"] { border-color: var(--lime-deep); background: color-mix(in srgb, var(--lime) 14%, var(--surface)); }
+.ob-task .box { flex: none; width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--line); display: grid; place-items: center; font-weight: 800; font-size: 14px; color: transparent; transition: .2s; }
+.ob-task[aria-pressed="true"] .box { background: var(--lime-deep); border-color: var(--lime-deep); color: var(--surface); }
+.ob-task .tx { flex: 1; min-width: 0; }
+.ob-task b { display: block; font-weight: 700; font-size: 15px; }
+.ob-task small { color: var(--ink-2); font-size: 13px; }
+.ob-task .pts { flex: none; font-weight: 800; font-size: 13px; color: var(--coin-deep); }
+.ob-group { margin: 6px 0 -2px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.ob-med { background: var(--surface); border-radius: 18px; padding: 14px; box-shadow: var(--shadow); display: grid; gap: 12px; }
+.ob-med .field-row { grid-template-columns: 1.4fr 1fr; }
+.ob-count { text-align: center; font-size: 13px; color: var(--ink-2); margin: 0; }
+.ob-gift { display: flex; align-items: center; gap: 12px; justify-content: center; background: var(--surface); border-radius: 18px; padding: 14px 16px; box-shadow: var(--shadow); }
+.ob-gift .coin { width: 40px; height: 40px; animation: coinSpin 1.6s .3s ease-in-out both; }
+@keyframes coinSpin { 0% { transform: rotateY(0) scale(.4); opacity: 0; } 40% { opacity: 1; transform: rotateY(540deg) scale(1.15); } 100% { transform: rotateY(720deg) scale(1); } }
+.ob-gift b { font-family: var(--f-display); font-size: 22px; font-weight: 700; }
+.ob-summary { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; text-align: center; color: var(--ink-2); }
+.ob-local { text-align: center; font-size: 12.5px; color: var(--ink-2); margin: 0; }
+@media (prefers-reduced-motion: reduce) { .ob-step, .ob-bubble, .ob-points li, .ob-gift .coin { animation: none !important; } }
+.reduce-motion .ob-step, .reduce-motion .ob-bubble, .reduce-motion .ob-points li { animation: none !important; }
+
+/* profile card in Account */
+.profile-card { display: flex; align-items: center; gap: 14px; }
+.profile-av { flex: none; width: 54px; height: 54px; border-radius: 18px; display: grid; place-items: center; background: var(--lime); color: var(--accent-ink); font: 700 24px var(--f-display); }
+.profile-card .tx { flex: 1; min-width: 0; }
+.profile-card h2 { font-size: 20px; overflow-wrap: anywhere; }
+.profile-card p { margin: 0; overflow-wrap: anywhere; }
+
+.ob [tabindex="-1"]:focus { outline: none; }
 </style>
 <div class="app">
   <header class="topbar">
@@ -807,6 +903,7 @@ input:focus, select:focus { border-color: var(--lime-deep); outline: none; }
       <h1 id="acc-title">Account</h1>
       <div class="manage-grid">
         <div class="col">
+          <section class="card profile-card" aria-label="Your profile"><div class="profile-av" id="pf-initial" aria-hidden="true">M</div><div class="tx"><h2 id="pf-name">Your account</h2><p class="muted small" id="pf-email"></p><p class="muted small" id="pf-since"></p></div><button class="btn btn-ghost btn-sm" type="button" id="pf-edit">Edit</button></section>
           <a class="card cta-card" href="#plans"><span><b>Your plan</b><span class="muted small">Compare Basic ₹299 and Plus ₹399</span></span><span class="cta-arrow" aria-hidden="true">→</span></a>
           <section class="card" aria-labelledby="cg-h"><div class="card-head"><h2 id="cg-h">Caregiver access</h2><span class="badge-plus">Plus</span></div><div id="cg-body"></div></section>
           <section class="card" aria-labelledby="av-h">
@@ -838,9 +935,9 @@ input:focus, select:focus { border-color: var(--lime-deep); outline: none; }
             </ul>
             <div class="row">
               <button class="btn btn-ghost" type="button" id="btn-clear-sample">Clear example data</button>
-              <button class="btn btn-danger-ghost" type="button" id="btn-reset">Reset everything</button>
+              <button class="btn btn-danger-ghost" type="button" id="btn-reset">Delete account</button>
             </div>
-            <div class="reset-confirm" id="reset-confirm" hidden><p>This clears all tasks, medicines, points and settings on this device.</p><div class="row"><button class="btn btn-danger" type="button" id="btn-reset-yes">Reset everything</button><button class="btn btn-ghost" type="button" id="btn-reset-no">Keep my data</button></div></div>
+            <div class="reset-confirm" id="reset-confirm" hidden><p>This deletes your account and clears all tasks, medicines, points and settings on this device. It can't be undone.</p><div class="row"><button class="btn btn-danger" type="button" id="btn-reset-yes">Delete my account</button><button class="btn btn-ghost" type="button" id="btn-reset-no">Keep my data</button></div></div>
           </section>
         </div>
       </div>
@@ -3451,7 +3548,9 @@ input:focus, select:focus { border-color: var(--lime-deep); outline: none; }
 
   function render() {
     $('today-date').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
-    $('today-hello').textContent = { morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening', night: 'Still up?' }[U.timeOfDay()];
+    const nm = ((M.Store.state.profile || {}).name || '').trim().split(/\s+/)[0];
+    const tod = U.timeOfDay();
+    $('today-hello').textContent = tod === 'night' ? (nm ? `Still up, ${nm}?` : 'Still up?') : ({ morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening' }[tod] + (nm ? `, ${nm}` : ''));
     $('sample-note').hidden = !S().sample;
     renderDoses(); renderTasks(); renderSummary(); renderNudge(); renderWeek(); renderLevel();
     tickTimer();
@@ -4084,6 +4183,35 @@ input:focus, select:focus { border-color: var(--lime-deep); outline: none; }
     $('btn-reset-yes').addEventListener('click', () => { M.Store.reset(); location.hash = '#today'; location.reload(); });
   }
 
+  function renderProfile() {
+    const p = S().profile || {};
+    $('pf-name').textContent = p.name || 'Your account';
+    $('pf-initial').textContent = (p.name || 'M').trim().charAt(0).toUpperCase();
+    $('pf-email').textContent = p.email || '';
+    $('pf-since').textContent = p.createdAt ? 'Member since ' + new Date(p.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  }
+  function editProfile() {
+    const p = S().profile || {};
+    const node = U.el('form', { class: 'form', novalidate: '' }, `
+      <div class="field"><label for="pe-name">Name</label><input id="pe-name" type="text" maxlength="40" autocomplete="name"></div>
+      <div class="field"><label for="pe-email">Email</label><input id="pe-email" type="email" maxlength="80" autocomplete="email" style="width:100%;background:var(--surface-2);border:1.5px solid transparent;border-radius:12px;padding:9px 12px"></div>
+      <p class="field-err" id="pe-err" hidden></p>
+      <div class="row"><button class="btn btn-primary" type="submit">Save</button><button class="btn btn-ghost" type="button" id="pe-cancel">Cancel</button></div>`);
+    node.querySelector('#pe-name').value = p.name || '';
+    node.querySelector('#pe-email').value = p.email || '';
+    node.querySelector('#pe-cancel').addEventListener('click', () => M.UI.closeSheet());
+    node.addEventListener('submit', e => {
+      e.preventDefault();
+      const nm = node.querySelector('#pe-name').value.trim(), em = node.querySelector('#pe-email').value.trim();
+      const err = node.querySelector('#pe-err');
+      if (!nm) { err.textContent = 'Please enter your name.'; err.hidden = false; return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { err.textContent = "That email doesn't look right."; err.hidden = false; return; }
+      M.Store.update(s => { s.profile = Object.assign({}, s.profile, { name: nm, email: em }); });
+      M.UI.closeSheet(); M.UI.toast('Profile updated');
+    });
+    M.UI.sheet('Edit profile', { node });
+  }
+
   M.Account = {
     init(applyMotion, applyTheme) {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -4095,11 +4223,272 @@ input:focus, select:focus { border-color: var(--lime-deep); outline: none; }
       M.bus.on('plan', () => { renderPlans(); renderCaregiver(); });
       M.bus.on('store', () => { $('btn-clear-sample').hidden = !S().sample; });
       $('btn-clear-sample').hidden = !S().sample;
+      renderProfile(); M.bus.on('store', renderProfile);
+      $('pf-edit').addEventListener('click', editProfile);
     },
     onShow() { if (avPrev) avPrev.pose('wave', 1500); }
   };
 })(window.Momentum = window.Momentum || {});
 
+</script>
+<script>
+/* First-launch onboarding: meet MOMO, create your account, pick goals and first tasks. */
+(function (M) {
+  'use strict';
+  const U = M.util;
+  const st = () => M.Store.state;
+
+  const GOALS = [
+    { id: 'meds', em: '💊', name: 'Medicines', desc: 'Never miss a dose' },
+    { id: 'health', em: '💧', name: 'Health', desc: 'Water, food, sleep' },
+    { id: 'fitness', em: '🏃', name: 'Fitness', desc: 'Move a little daily' },
+    { id: 'mind', em: '🧠', name: 'Mind', desc: 'Read, breathe, unwind' },
+    { id: 'chore', em: '🧹', name: 'Chores', desc: 'Keep life tidy' },
+    { id: 'work', em: '📚', name: 'Study & work', desc: 'Focus in small bites' }
+  ];
+  const SUGGEST = {
+    health: [
+      { title: 'Drink a glass of water after waking up', cat: 'health', size: 's', repeat: 'daily', time: '07:30', tiny: 'Just fill the glass' },
+      { title: 'Eat one fruit', cat: 'health', size: 's', repeat: 'daily', time: '13:00', tiny: 'Wash one fruit' },
+      { title: 'Phone away 30 minutes before bed', cat: 'health', size: 'm', repeat: 'daily', time: '22:30', tiny: 'Put it on charge across the room' }
+    ],
+    fitness: [
+      { title: '15-minute walk', cat: 'fitness', size: 'm', repeat: 'daily', time: '18:30', tiny: 'Walk to the end of the street' },
+      { title: '10 squats', cat: 'fitness', size: 's', repeat: 'daily', time: '', tiny: 'Do just three' },
+      { title: '20-minute workout', cat: 'fitness', size: 'l', repeat: 'weekdays', time: '07:00', tiny: 'Put your shoes on' }
+    ],
+    mind: [
+      { title: 'Read 10 pages', cat: 'mind', size: 's', repeat: 'daily', time: '21:30', tiny: 'Read one page' },
+      { title: '2 minutes of slow breathing', cat: 'mind', size: 's', repeat: 'daily', time: '', tiny: 'Take three slow breaths' },
+      { title: 'Plan tomorrow in 3 lines', cat: 'routine', size: 's', repeat: 'daily', time: '22:00', tiny: 'Write one line' }
+    ],
+    chore: [
+      { title: 'Tidy the desk', cat: 'chore', size: 'm', repeat: 'weekdays', time: '', tiny: 'Clear just one corner' },
+      { title: 'Do the dishes', cat: 'chore', size: 'm', repeat: 'daily', time: '21:00', tiny: 'Wash one plate' },
+      { title: 'Make the bed', cat: 'routine', size: 's', repeat: 'daily', time: '08:00', tiny: 'Just straighten the pillow' }
+    ],
+    work: [
+      { title: 'Study or work for 25 minutes', cat: 'work', size: 'm', repeat: 'weekdays', time: '10:00', tiny: 'Open your notes' },
+      { title: 'Write today\'s top 3 priorities', cat: 'work', size: 's', repeat: 'weekdays', time: '09:00', tiny: 'Write the first one' },
+      { title: 'Reply to one pending message', cat: 'work', size: 's', repeat: 'weekdays', time: '', tiny: 'Open the chat' }
+    ]
+  };
+  const REPEAT = { daily: 'Every day', weekdays: 'Weekdays', once: 'Today' };
+  const PTS = { s: 10, m: 20, l: 35 };
+  const WELCOME_PTS = 100;
+
+  let root, body, step = 0, momo = null, avatar = null, onDone = null;
+  const data = { name: '', email: '', goals: [], picks: {}, med: { name: '', dose: '', time: '09:00' } };
+
+  const first = () => (data.name.trim().split(/\s+/)[0] || 'friend');
+  const STEPS = [welcome, how, account, goals, tasks, ready];
+
+  function mountMomo(host, emotion, label) {
+    if (momo) { momo.destroy(); momo = null; }
+    momo = new M.MomoCharacter(host, { outfit: (st().wardrobe || {}).equipped || {}, emotion: 'neutral', label: label || 'MOMO', reducedMotion: !!(M.App && M.App.reduced) });
+    setTimeout(() => { if (momo) momo.setEmotion(emotion, { silent: true }); }, 120);
+    host.addEventListener('pointerdown', () => { if (momo) { momo.squash(); momo.emit('heart', 2); } });
+  }
+
+  function render(dir) {
+    root.classList.toggle('back', dir === -1);
+    const dots = root.querySelector('.ob-dots');
+    dots.innerHTML = STEPS.map((_, i) => `<i class="${i === step ? 'on' : i < step ? 'done' : ''}"></i>`).join('');
+    root.querySelector('.ob-back').hidden = step === 0 || step === STEPS.length - 1;
+    body.innerHTML = '';
+    if (avatar) { avatar = null; }
+    STEPS[step]();
+    root.scrollTop = 0;
+    const h = body.querySelector('h1, .ob-h');
+    if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+  }
+  function go(n) { const d = n > step ? 1 : -1; step = n; render(d); }
+  function next() { if (M.Sound && st().settings.sound) try { M.Sound.play('boop'); } catch (e) { /* ignore */ } go(step + 1); }
+
+  function view(html) { const s = U.el('div', { class: 'ob-step' }, html); body.appendChild(s); return s; }
+
+  /* 1. Welcome */
+  function welcome() {
+    const s = view(`
+      <div class="ob-bubble">Hi, I'm MOMO! 👋</div>
+      <div class="ob-stage"><div class="ob-momo"></div></div>
+      <div class="ob-hero"><h1>Tiny tasks.<br><em>Real rewards.</em></h1>
+        <p>MOMENTUM helps you build better days, one small step at a time, and pays you back in points you can spend.</p></div>
+      <div class="ob-actions"><button class="btn btn-primary btn-lg" type="button" data-next>Get started</button>
+        <p class="ob-local">Takes about a minute</p></div>`);
+    mountMomo(s.querySelector('.ob-momo'), 'waving', 'MOMO waving hello');
+    s.querySelector('[data-next]').addEventListener('click', next);
+  }
+
+  /* 2. How it works */
+  function how() {
+    const s = view(`
+      <div class="ob-stage sm"><div class="ob-momo"></div></div>
+      <h1 class="ob-h">Here's how it works</h1>
+      <ul class="ob-points">
+        <li><span class="ic">✅</span><div><b>Plan tiny tasks</b><span>Routines, chores and medicines, sized so they're easy to start.</span></div></li>
+        <li><span class="ic">⭐</span><div><b>Earn points</b><span>Every task and dose you finish earns points. Missed ones never cost you.</span></div></li>
+        <li><span class="ic">🎁</span><div><b>Claim rewards</b><span>Swap points for cashback and food offers. 10 points = ₹1.</span></div></li>
+      </ul>
+      <div class="ob-actions"><button class="btn btn-primary btn-lg" type="button" data-next>Sounds good</button></div>`);
+    mountMomo(s.querySelector('.ob-momo'), 'excited', 'MOMO, excited');
+    s.querySelector('[data-next]').addEventListener('click', next);
+  }
+
+  /* 3. Create account */
+  function account() {
+    const s = view(`
+      <div class="ob-stage sm"><div class="ob-momo"></div></div>
+      <h1 class="ob-h">Create your account</h1>
+      <p class="ob-sub">First, what should I call you?</p>
+      <form class="ob-form" novalidate>
+        <div class="field"><label for="ob-name">Your name</label><input id="ob-name" type="text" autocomplete="name" maxlength="40" placeholder="e.g. Priya Sharma" required><p class="field-err" id="ob-name-err" hidden>Please tell me your name.</p></div>
+        <div class="field"><label for="ob-email">Email</label><input id="ob-email" type="email" inputmode="email" autocomplete="email" maxlength="80" placeholder="you@example.com" required><p class="field-err" id="ob-email-err" hidden>That email doesn't look right.</p></div>
+        <label class="ob-check"><input type="checkbox" id="ob-agree"><span>I'm happy for MOMENTUM to save my tasks, points and settings on this device.</span></label>
+        <p class="field-err" id="ob-agree-err" hidden>Please tick the box to continue.</p>
+        <div class="ob-actions"><button class="btn btn-primary btn-lg" type="submit">Create account</button>
+          <p class="ob-local">Your account is stored privately on this device. Nothing is sent anywhere.</p></div>
+      </form>`);
+    mountMomo(s.querySelector('.ob-momo'), 'curious', 'MOMO, curious');
+    const n = s.querySelector('#ob-name'), e = s.querySelector('#ob-email'), a = s.querySelector('#ob-agree');
+    n.value = data.name; e.value = data.email; a.checked = !!data.email;
+    n.addEventListener('input', () => { n.classList.remove('bad'); s.querySelector('#ob-name-err').hidden = true; if (momo) momo.talk(300); });
+    e.addEventListener('input', () => { e.classList.remove('bad'); s.querySelector('#ob-email-err').hidden = true; });
+    a.addEventListener('change', () => { s.querySelector('#ob-agree-err').hidden = true; });
+    s.querySelector('form').addEventListener('submit', ev => {
+      ev.preventDefault();
+      const nm = n.value.trim(), em = e.value.trim();
+      const okN = nm.length >= 1, okE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em), okA = a.checked;
+      n.classList.toggle('bad', !okN); s.querySelector('#ob-name-err').hidden = okN;
+      e.classList.toggle('bad', !okE); s.querySelector('#ob-email-err').hidden = okE;
+      s.querySelector('#ob-agree-err').hidden = okA;
+      if (!okN) { n.focus(); return; } if (!okE) { e.focus(); return; } if (!okA) { a.focus(); return; }
+      data.name = nm; data.email = em;
+      next();
+    });
+    setTimeout(() => { if (!data.name) n.focus(); }, 350);
+  }
+
+  /* 4. Goals */
+  function goals() {
+    const s = view(`
+      <div class="ob-bubble">Nice to meet you, ${U.esc(first())}! 💚</div>
+      <h1 class="ob-h">What do you want help with?</h1>
+      <p class="ob-sub">Pick as many as you like.</p>
+      <div class="ob-chips">${GOALS.map(g => `<button type="button" class="ob-chip" data-goal="${g.id}" aria-pressed="${data.goals.includes(g.id)}"><span class="em" aria-hidden="true">${g.em}</span><b>${g.name}</b><span>${g.desc}</span></button>`).join('')}</div>
+      <div class="ob-actions"><button class="btn btn-primary btn-lg" type="button" data-next>Continue</button><p class="field-err" id="ob-goal-err" hidden style="text-align:center">Pick at least one so I can suggest tasks.</p></div>`);
+    s.querySelectorAll('[data-goal]').forEach(b => b.addEventListener('click', () => {
+      const id = b.dataset.goal, on = !data.goals.includes(id);
+      data.goals = on ? data.goals.concat(id) : data.goals.filter(x => x !== id);
+      b.setAttribute('aria-pressed', String(on));
+      s.querySelector('#ob-goal-err').hidden = true;
+    }));
+    s.querySelector('[data-next]').addEventListener('click', () => {
+      if (!data.goals.length) { s.querySelector('#ob-goal-err').hidden = false; return; }
+      data.goals.forEach(g => { if (SUGGEST[g] && !data.picks[g]) data.picks[g] = [0]; });
+      next();
+    });
+  }
+
+  /* 5. First tasks (+ first medicine) */
+  function tasks() {
+    const groups = data.goals.filter(g => SUGGEST[g]);
+    const hasMeds = data.goals.includes('meds');
+    const s = view(`
+      <h1 class="ob-h">Let's plan your first day</h1>
+      <p class="ob-sub">I've picked a few easy ones. Tap to change. You can edit everything later.</p>
+      <div class="ob-tasks">${groups.map(g => `<p class="ob-group">${GOALS.find(x => x.id === g).name}</p>` + SUGGEST[g].map((t, i) =>
+        `<button type="button" class="ob-task" data-g="${g}" data-i="${i}" aria-pressed="${(data.picks[g] || []).includes(i)}"><span class="box" aria-hidden="true">✓</span><span class="tx"><b>${U.esc(t.title)}</b><small>${REPEAT[t.repeat]}${t.time ? ' · ' + t.time : ''}</small></span><span class="pts">+${PTS[t.size]}</span></button>`).join('')).join('')}</div>
+      ${hasMeds ? `<p class="ob-group">Medicines</p>
+      <div class="ob-med"><div class="field"><label for="ob-med-name">Add your first medicine <span class="muted">(optional)</span></label><input id="ob-med-name" type="text" maxlength="50" placeholder="e.g. Vitamin D"></div>
+        <div class="field-row"><div class="field"><label for="ob-med-dose">Dose</label><input id="ob-med-dose" type="text" maxlength="30" placeholder="1 tablet"></div>
+        <div class="field"><label for="ob-med-time">Time</label><input id="ob-med-time" type="time"></div></div>
+        <p class="hint">You'll earn ${10} points for each dose you take on time.</p></div>` : ''}
+      <div class="ob-actions"><p class="ob-count" id="ob-count"></p><button class="btn btn-primary btn-lg" type="button" data-next>Add to my day</button><button class="ob-link" type="button" data-none>I'll add my own later</button></div>`);
+    const count = () => {
+      const n = Object.values(data.picks).reduce((a, l) => a + l.length, 0);
+      const pts = groups.reduce((a, g) => a + (data.picks[g] || []).reduce((b, i) => b + PTS[SUGGEST[g][i].size], 0), 0);
+      s.querySelector('#ob-count').textContent = n ? `${n} task${n > 1 ? 's' : ''} picked · up to ${pts} points a day` : 'No tasks picked yet';
+    };
+    s.querySelectorAll('.ob-task').forEach(b => b.addEventListener('click', () => {
+      const g = b.dataset.g, i = +b.dataset.i, l = data.picks[g] || (data.picks[g] = []);
+      const on = !l.includes(i);
+      data.picks[g] = on ? l.concat(i) : l.filter(x => x !== i);
+      b.setAttribute('aria-pressed', String(on)); count();
+    }));
+    if (hasMeds) {
+      const mn = s.querySelector('#ob-med-name'), md = s.querySelector('#ob-med-dose'), mt = s.querySelector('#ob-med-time');
+      mn.value = data.med.name; md.value = data.med.dose; mt.value = data.med.time;
+      const sync = () => { data.med = { name: mn.value.trim(), dose: md.value.trim(), time: mt.value || '09:00' }; };
+      [mn, md, mt].forEach(x => x.addEventListener('input', sync));
+    }
+    count();
+    s.querySelector('[data-next]').addEventListener('click', next);
+    s.querySelector('[data-none]').addEventListener('click', () => { data.picks = {}; data.med.name = ''; next(); });
+  }
+
+  /* 6. Ready */
+  function ready() {
+    const n = Object.values(data.picks).reduce((a, l) => a + l.length, 0) + (data.med.name ? 1 : 0);
+    const s = view(`
+      <div class="ob-bubble">Yay! We're a team now! 🎉</div>
+      <div class="ob-stage"><div class="ob-av"></div><div class="ob-momo"></div></div>
+      <div class="ob-hero"><h1>You're all set,<br><em>${U.esc(first())}</em>!</h1>
+        <p>${n ? `Your first ${n === 1 ? 'task is' : n + ' items are'} ready on your Today screen.` : 'Add your first task whenever you\'re ready.'}</p></div>
+      <div class="ob-gift"><svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--coin)"/><path d="M12 6.5l1.7 3.6 3.9.5-2.9 2.7.8 3.9L12 15.3l-3.5 1.9.8-3.9-2.9-2.7 3.9-.5z" fill="var(--coin-deep)"/></svg><div><b class="tnum">+${WELCOME_PTS}</b><div class="muted small">Welcome points, on us</div></div></div>
+      <div class="ob-actions"><button class="btn btn-primary btn-lg" type="button" data-go>Let's go</button>
+        <p class="ob-local">You can change your look, plan and reminders any time in Account.</p></div>`);
+    try {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 120 270'); svg.setAttribute('aria-hidden', 'true');
+      s.querySelector('.ob-av').appendChild(svg);
+      avatar = new M.Avatar(svg, { x: 60, y: 262, scale: 1 });
+      setTimeout(() => { if (avatar) avatar.pose('cheer', 2200); }, 300);
+    } catch (e) { s.querySelector('.ob-av').remove(); }
+    mountMomo(s.querySelector('.ob-momo'), 'celebrating', 'MOMO celebrating');
+    setTimeout(() => { if (momo) momo.emit('confetti', 24); }, 400);
+    s.querySelector('[data-go]').addEventListener('click', finish);
+  }
+
+  function finish() {
+    const today = U.today();
+    if (st().sample) M.Store.clearSample();
+    M.Store.update(s => {
+      s.profile = { name: data.name, email: data.email, goals: data.goals.slice(), createdAt: new Date().toISOString() };
+      s.onboarded = true;
+      s.sample = false;
+      Object.keys(data.picks).forEach(g => data.picks[g].forEach(i => {
+        s.tasks.push(Object.assign({ id: U.uid('t'), createdOn: today }, SUGGEST[g][i]));
+      }));
+      if (data.med.name) s.meds.push({ id: U.uid('m'), name: data.med.name, dose: data.med.dose || '1 dose', times: [data.med.time || '09:00'], note: '', addedOn: today, paused: false });
+    });
+    M.Store.addPoints(WELCOME_PTS, 'Welcome to MOMENTUM', 'earn');
+    root.classList.add('leaving');
+    setTimeout(() => {
+      if (momo) { momo.destroy(); momo = null; }
+      root.remove(); document.body.classList.remove('onboarding');
+      const app = document.querySelector('.app'); if (app) app.removeAttribute('inert');
+      if (location.hash !== '#today') location.hash = '#today';
+      if (onDone) onDone();
+    }, 450);
+  }
+
+  M.Onboard = {
+    needed() { return !st().onboarded; },
+    start(done) {
+      onDone = done;
+      data.name = (st().profile && st().profile.name) || '';
+      document.body.classList.add('onboarding');
+      const app = document.querySelector('.app'); if (app) app.setAttribute('inert', '');
+      root = U.el('div', { class: 'ob', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Welcome to MOMENTUM' },
+        `<div class="ob-top"><button class="ob-back" type="button">← Back</button><div class="ob-dots" aria-hidden="true"></div><span class="ob-skip"></span></div><div class="ob-body"></div>`);
+      body = root.querySelector('.ob-body');
+      root.querySelector('.ob-back').addEventListener('click', () => { if (step > 0) go(step - 1); });
+      document.body.appendChild(root);
+      step = 0; render(1);
+    }
+  };
+})(window.Momentum = window.Momentum || {});
 </script>
 <script>
 /* App shell: routing, header (points, plan), sound, theme, motion, boot. */
@@ -4175,7 +4564,14 @@ input:focus, select:focus { border-color: var(--lime-deep); outline: none; }
     show((location.hash || '#today').slice(1));
 
     const prev = M.Store.state.lastVisit;
-    if (S().companion) setTimeout(() => M.Today.brain.greet(prev), 700);
+    if (M.Onboard && M.Onboard.needed()) {
+      if (M.Today.momo) M.Today.momo.setActive(false);
+      M.Onboard.start(() => {
+        current = null; show('today'); renderHeader(true);
+        const nm = ((M.Store.state.profile || {}).name || '').split(/\s+/)[0];
+        if (S().companion) setTimeout(() => M.Today.brain.say(`Welcome aboard${nm ? ', ' + nm : ''}! Let's start with something tiny.`), 600);
+      });
+    } else if (S().companion) setTimeout(() => M.Today.brain.greet(prev), 700);
     M.Store.update(s => { s.lastVisit = new Date().toISOString(); });
   }
 
