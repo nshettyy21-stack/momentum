@@ -566,3 +566,37 @@ body:has(.scratch-bg) .toasts { top: calc(12px + env(safe-area-inset-top, 0px));
 /* dark mode: the next-step card is light, so its label needs a deeper green to stay readable */
 :root[data-theme="dark"] .nudge-card h2 { color: #3E6E10; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .nudge-card h2 { color: #3E6E10; } }
+
+/* ---------------- app feel: no zoom, no grey tap flashes, smooth motion ---------------- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.tabs, .tab, .btn, .chip, .sheet-option, .points-pill, .plan-badge, .topbar { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* phones zoom into small text boxes on focus; 16px stops that jump */
+@media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } }
+/* bigger text for anyone who needs it (Account → Text size) */
+:root.text-big main, :root.text-big .sheet { zoom: var(--text-scale, 1); }
+
+/* the gliding tab lens */
+.tabs { position: relative; }
+@media (max-width: 640px) { .tabs { position: fixed; } }
+.tab-lens { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); pointer-events: none; opacity: 0; will-change: transform, width; }
+.tabs.has-lens .tab { position: relative; z-index: 1; }
+.tabs.has-lens .tab[aria-selected="true"] { background: transparent !important; box-shadow: none !important; }
+@media (max-width: 640px) { .tab-lens { background: var(--surface-2); box-shadow: none; } }
+:root.glass .tab-lens { border-radius: 999px; background: var(--glass-strong); box-shadow: inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-edge), 0 4px 14px -4px var(--glass-shade); }
+@media (max-width: 640px) { :root.glass .tab-lens { border-radius: 24px; } }
+
+/* presses feel physical */
+.card a.card, a.card, .row-item, .reward, .sheet-option, .chip { transition: transform .22s cubic-bezier(.2,.9,.25,1.08); }
+a.card:active, .sheet-option:active, .chip:active, .reward:active { transform: scale(.98); }
+.tab:active svg { transform: scale(.88); transition: transform .12s; }
+.tab svg { transition: transform .3s cubic-bezier(.2,.9,.25,1.4); }
+.tab[aria-selected="true"] svg { transform: translateY(-1px) scale(1.06); }
+
+/* toasts slide away */
+.toast { transition: opacity .25s, transform .25s cubic-bezier(.2,.8,.2,1); }
+.toast.out { opacity: 0; transform: translateY(10px) scale(.96); }
+.sheet { animation-timing-function: cubic-bezier(.2,.9,.25,1.08); }
+
+@media (prefers-reduced-motion: reduce) { .tab svg, .toast, a.card, .chip, .reward { transition: none; } }
+.reduce-motion .tab svg, .reduce-motion .toast { transition: none; }
+main { overflow-x: clip; }

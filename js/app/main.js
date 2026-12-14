@@ -53,11 +53,13 @@
     if (M.Room) M.Room.activate(view === 'momo');
     if (view === 'account') M.Account.onShow();
     window.scrollTo(0, 0);
+    if (M.Motion) { M.Motion.enterView(view); M.Motion.placeLens(true); }
   }
 
   function renderHeader(bump) {
     const st = M.Store.state;
-    $('hdr-points').textContent = st.points.toLocaleString('en-IN');
+    if (M.Motion) M.Motion.countTo($('hdr-points'), st.points, n => n.toLocaleString('en-IN'));
+    else $('hdr-points').textContent = st.points.toLocaleString('en-IN');
     $('hdr-worth').textContent = '≈ ' + E.fmtINR(E.rupees(st.points));
     if (bump) { const p = $('points-pill'); p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); }
   }
@@ -73,6 +75,7 @@
     M.Week.init();
     M.Habits.init();
     M.Privacy.init();
+    M.Motion.init();
     M.Study.init();
     M.PWA.init();
     M.Room.init();

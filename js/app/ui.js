@@ -11,7 +11,7 @@
       const t = M.util.el('div', { class: 'toast' + (kind ? ' ' + kind : '') });
       t.textContent = text;
       host.appendChild(t);
-      setTimeout(() => t.remove(), 2600);
+      setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 260); }, 2600);
     },
     /** options: [{title, desc, onPick}] or custom html via body */
     sheet(title, opts) {
@@ -39,7 +39,9 @@
       if (first) first.focus();
     },
     closeSheet() {
-      document.getElementById('sheet').hidden = true;
+      const s = document.getElementById('sheet');
+      if (!s.hidden && M.Motion) M.Motion.ghostOut(s, [{ transform: 'none' }, { transform: 'translate3d(0, 40px, 0) scale(.98)' }], 220);
+      s.hidden = true;
       if (lastFocus && lastFocus.focus) lastFocus.focus();
     }
   };

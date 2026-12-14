@@ -205,6 +205,30 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
     await p.context().close(); await q.context().close();
   }
 
+  // ---- app feel: motion, tab lens, no zoom, text size
+  {
+    const p = await open({ hasTouch: true, isMobile: true });
+    await p.tap('.tab[data-view="rewards"]');
+    const anims = await p.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length);
+    ok('Switching screens animates (slide in, cards rise)', anims >= 3, anims + ' animations');
+    await p.waitForTimeout(700);
+    const off = await p.evaluate(() => { const l = document.querySelector('.tab-lens').getBoundingClientRect(), t = document.querySelector('.tab[data-view=rewards]').getBoundingClientRect(); return Math.abs(l.left - t.left) + Math.abs(l.width - t.width) + Math.abs(l.top - t.top); });
+    ok('The tab lens glides to the tapped tab', off < 1.5, 'off by ' + off);
+    ok('Pinch and double-tap zoom are off', await p.evaluate(() => /user-scalable=no/.test(document.querySelector('meta[name=viewport]').content) && getComputedStyle(document.documentElement).touchAction === 'manipulation'));
+    await p.evaluate(() => { location.hash = '#account'; }); await p.waitForTimeout(400);
+    await p.selectOption('#p-text', '1.25');
+    ok('Text size can be made bigger instead', await p.evaluate(() => document.documentElement.classList.contains('text-big') && getComputedStyle(document.querySelector('main')).zoom === '1.25'));
+    const before = await p.evaluate(() => Momentum.Store.state.points);
+    await p.evaluate(() => Momentum.Store.addPoints(300, 'Test', 'admin'));
+    await p.waitForTimeout(1100);
+    ok('The points counter rolls to the new total', (await p.textContent('#hdr-points')).replace(/,/g, '') === String(before + 300));
+    const q = await open({ reducedMotion: 'reduce' });
+    await q.click('.tab[data-view="tasks"]');
+    ok('Reduced motion: screens switch without animation', await q.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && !(a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.momo-svg, .room, .duo'))).length === 0));
+    ok('No console errors (motion)', p.errors.length === 0 && q.errors.length === 0, p.errors.concat(q.errors).slice(0, 3).join(' | '));
+    await p.context().close(); await q.context().close();
+  }
+
   // ---- installable app
   {
     const p = await open();

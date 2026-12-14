@@ -114,6 +114,7 @@
         M.Store.update(st => { st.settings[key] = v; });
         if (key === 'motion') applyMotion();
         if (key === 'theme' || key === 'glass') applyTheme();
+        if (key === 'textSize') M.Motion.applyTextSize();
         if (key === 'companion') M.Today.applyCompanion();
         if (key === 'sound' || key === 'volume') { M.Sound.play('boop'); M.bus.emit('sound'); }
       });
@@ -129,6 +130,7 @@
     bind('p-motion', 'motion');
     bind('p-theme', 'theme');
     bind('p-glass', 'glass', 'check');
+    bind('p-text', 'textSize');
     $('btn-clear-sample').addEventListener('click', () => {
       M.Store.clearSample(); M.UI.toast('Example data cleared. Add your first task!');
       location.hash = '#tasks';

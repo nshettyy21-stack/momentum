@@ -98,6 +98,7 @@ Locked items can be tried on before buying.
 - **Announcements:** admins can post a banner on everyone's Today screen, and also send it as a phone notification.
 - **Phone notifications** (like any real reminder app): dose and task reminders at their time, plus an 8 pm "keep your streak" nudge, even when the app is closed. See DEPLOY.md.
 - **Liquid Glass finish** (like Apple's 2025 design): see-through, blurred surfaces over soft moving colour, a floating glass tab bar, glossy buttons and a highlight that follows the pointer. Account → Glass look turns it off; it also switches off when the phone asks for reduced transparency.
+- **Feels like an app:** screens slide in from the side you tapped, cards rise in, a glass lens glides between tabs, points roll up, pop-ups slide away. Pinch and double-tap zoom are off like native apps; Account → Text size (Large, Extra large) makes text bigger instead.
 - **Privacy and terms:** a plain-language page, and sign-up asks for consent.
 
 ## Accounts and admin
@@ -124,7 +125,7 @@ https://nshettyy21-stack.github.io/momentum/ (GitHub Pages). See [DEPLOY.md](DEP
 
 ```bash
 node tools/e2e.js            # core app: layout, points, medicines, rewards, accessibility (58 checks)
-node tools/e2e-features.js   # check-in, rest day, caregiver alerts, Hindi, user testing, offline (48 checks: also streaks, freezes, scratch card, badges, refills)
+node tools/e2e-features.js   # check-in, rest day, caregiver alerts, Hindi, user testing, offline (59 checks: also streaks, freezes, scratch card, badges, refills, glass, motion)
 node tools/e2e-momo.js       # setup, wardrobe, hair coverage, coming-soon chat, chat server in test mode (48 checks)
 node tools/e2e-cloud.js ../momentum-admin   # accounts, consent, sync, admin console, edits, insights, tags, notes, timeline, announcements, test users (42 checks)
 DENO_CERT=... node tools/e2e-push.js         # the phone-notification function under Deno, with a fake database and push service (16 checks)
