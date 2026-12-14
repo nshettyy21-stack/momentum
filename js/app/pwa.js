@@ -2,8 +2,9 @@
    - Registers the service worker when served over http(s), so MOMENTUM installs to the home screen and works offline.
    - Reminders: at each task or dose time today, shows a notification (if allowed) or an in-app reminder.
      Medicine reminders stay neutral: name, dose and note only, no points or pressure.
-   Prototype limit: reminders fire while the app is open or installed and running. Reminders when the app is
-   fully closed need a push server, which a real launch would add. */
+   - Phone notifications when the app is closed: with an account, turning reminders on subscribes this
+     device to Web Push. The momentum-push function (Supabase) sends dose and task reminders at their time.
+     Same tags as the in-app reminders, so a phone never shows the same reminder twice. */
 (function (M) {
   'use strict';
   const E = M.Economy;
@@ -53,18 +54,48 @@
     }, Math.min(r.ms, 2147483000))));
   }
 
+  /* ---------- Web Push (works when the app is closed) ---------- */
+  let pushOn = false;
+  const b64ToBytes = b => { const p = '='.repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+  const pushReady = () => web && 'PushManager' in window && 'serviceWorker' in navigator && M.Cloud && M.Cloud.ready && M.Cloud.user;
+  async function syncPush() {
+    try {
+      if (!pushReady()) { pushOn = false; renderNote(); return; }
+      const r = reg || await navigator.serviceWorker.ready;
+      let sub = await r.pushManager.getSubscription();
+      const want = S().settings.reminders && Notification.permission === 'granted';
+      const sb = M.Cloud.client;
+      if (!want) {
+        if (sub) { await sb.from('momentum_push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
+        pushOn = false; renderNote(); return;
+      }
+      if (!sub) {
+        const res = await fetch(M.Cloud.url + '/functions/v1/momentum-push?key');
+        if (!res.ok) throw new Error('push not set up');
+        const { publicKey } = await res.json();
+        if (!publicKey) throw new Error('no key');
+        sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
+      }
+      const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || 'Asia/Kolkata';
+      const { error } = await sb.from('momentum_push_subs').upsert({ endpoint: sub.endpoint, user_id: M.Cloud.user.id, sub: sub.toJSON(), tz }, { onConflict: 'endpoint' });
+      pushOn = !error;
+    } catch (e) { pushOn = false; }
+    renderNote();
+  }
+
   function renderNote() {
     const n = $('notif-note');
     if (!S().settings.reminders) { n.hidden = true; return; }
     n.hidden = false;
     if (!canNotify()) n.textContent = 'Reminders show inside the app. Open MOMENTUM from a web address (or install it) to get phone notifications.';
     else if (Notification.permission === 'denied') n.textContent = 'Notifications are blocked in your browser settings, so reminders show inside the app.';
-    else if (Notification.permission === 'granted') n.textContent = `Notifications are on. ${upcoming().length} reminder${upcoming().length === 1 ? '' : 's'} left for today.`;
+    else if (Notification.permission === 'granted' && pushOn) n.textContent = `Phone notifications are on, even when the app is closed. ${upcoming().length} reminder${upcoming().length === 1 ? '' : 's'} left for today.`;
+    else if (Notification.permission === 'granted') n.textContent = `Notifications are on while the app is open. ${upcoming().length} reminder${upcoming().length === 1 ? '' : 's'} left for today.` + (M.Cloud && M.Cloud.ready && !M.Cloud.user ? ' Log in to get them when the app is closed too.' : /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? ' On iPhone, add MOMENTUM to your Home Screen to get them when it is closed.' : '');
     else n.textContent = 'Turn reminders off and on again to allow notifications.';
   }
 
   M.PWA = {
-    upcoming, schedule, notify,
+    upcoming, schedule, notify, syncPush, get pushOn() { return pushOn; },
     init() {
       if (web && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { reg = r; }).catch(() => {});
       window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('install-row').hidden = false; });
@@ -72,13 +103,14 @@
       $('btn-install').addEventListener('click', async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $('install-row').hidden = true; });
       $('p-reminders').addEventListener('change', async e => {
         if (e.target.checked && canNotify() && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (err) { /* ignore */ } }
-        schedule(); renderNote();
+        schedule(); renderNote(); syncPush();
       });
       M.bus.on('store', () => { schedule(); });
       // re-plan just after midnight and whenever the app comes back to the front
       document.addEventListener('visibilitychange', () => { if (!document.hidden) { schedule(); renderNote(); } });
       setInterval(schedule, 30 * 60000);
       schedule(); renderNote();
+      setTimeout(syncPush, 1500);
     }
   };
 })(window.Momentum = window.Momentum || {});

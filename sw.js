@@ -1,7 +1,7 @@
 /* MOMENTUM service worker: offline support for the installed app.
    App files: network first (so every release shows up straight away), cached copy when offline.
    Google Fonts: cached after first use. The MOMO chat API is never cached. */
-const CACHE = 'momentum-v6';
+const CACHE = 'momentum-v7';
 const CORE = ['./index.html', './css/app.css', './css/momo.css', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', e => {
@@ -29,7 +29,13 @@ self.addEventListener('fetch', e => {
     }
   }));
 });
+// Phone notifications sent by the momentum-push function (dose and task reminders, streak nudge, announcements)
+self.addEventListener('push', e => {
+  let m = {}; try { m = e.data ? e.data.json() : {}; } catch (err) { m = { title: 'MOMENTUM', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(m.title || 'MOMENTUM', { body: m.body || '', tag: m.tag || undefined, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: m.url || './index.html#today' } }));
+});
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(ws => ws.length ? ws[0].focus() : self.clients.openWindow('./index.html#today')));
+  const url = (e.notification.data && e.notification.data.url) || './index.html#today';
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(ws => ws.length ? ws[0].focus() : self.clients.openWindow(url)));
 });

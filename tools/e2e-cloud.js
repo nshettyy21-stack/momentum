@@ -25,6 +25,7 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
   await new Promise(r => srv.listen(PORT, '127.0.0.1', r));
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block' }); ctx.setDefaultTimeout(10000);
+  await ctx.route(/supabase\.co\/functions/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"error":"Requested function was not found"}' }));
   const errs = [];
   const page = async () => { const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/fonts\.g|favicon/.test(m.text())) errs.push(m.text()); }); return p; };
   const db = p => p.evaluate(() => JSON.parse(localStorage.getItem('mockdb') || '{}'));
@@ -36,7 +37,15 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await app.waitForSelector('#onboard:not([hidden])');
     await app.click('[data-ob="next"]');
     ok('Setup asks to create an account', /Create your account/.test(await app.textContent('#ob-title')));
-    await app.fill('#ob-email', 'priya@test.dev'); await app.fill('#ob-pass', 'short'); await app.click('#ob-acct-btn');
+    await app.fill('#ob-email', 'priya@test.dev'); await app.fill('#ob-pass', 'goodpass123');
+    await app.click('#ob-acct-btn');
+    ok('Sign-up asks for consent to the privacy notice', /agree to the privacy notice/.test(await app.textContent('#ob-err')));
+    await app.click('.consent a[data-privacy]');
+    await app.waitForSelector('#sheet .privacy');
+    ok('Privacy notice opens from sign-up, on top', /Who can see it/.test(await app.textContent('#sheet')) && /Delete my account data/.test(await app.textContent('#sheet')) && await app.evaluate(() => { const r = document.querySelector('#sheet .privacy').getBoundingClientRect(); return !!document.elementFromPoint(r.left + 20, r.top + 20).closest('#sheet'); }));
+    await app.evaluate(() => Momentum.UI.closeSheet());
+    await app.check('#ob-consent');
+    await app.fill('#ob-pass', 'short'); await app.click('#ob-acct-btn');
     ok('Short password is rejected', /8 characters/.test(await app.textContent('#ob-err')));
     await app.fill('#ob-pass', 'goodpass123'); await app.click('#ob-acct-btn');
     await app.waitForSelector('#ob-name');
@@ -122,9 +131,39 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     ok('Timeline merges sign-up, points and admin actions', /Signed up/.test(tl) && /15-minute walk/.test(tl) && /Admin points by admin@test\.dev/.test(tl), tl.slice(0, 120));
     await adm.click('a.nav[href="#/news"]'); await adm.waitForSelector('.crumbs:has-text("~/news")');
     await adm.fill('#news-form input[name="title"]', 'New: streak freezes'); await adm.fill('#news-form textarea[name="body"]', 'Protect your streak on busy days.');
+    ok('Announcement can also go to phones', await adm.isChecked('#news-form input[name="push"]'));
     await adm.click('#news-form button[type="submit"]');
     await adm.waitForSelector('.pill.ok:has-text("live")');
     ok('Announcement is sent and listed as live', /New: streak freezes/.test(await adm.textContent('.main')));
+
+    /* ---------- test users ---------- */
+    await adm.click('a.nav[href="#/setup"]'); await adm.waitForSelector('.crumbs:has-text("~/setup")');
+    await adm.waitForFunction(() => /not deployed yet/.test(document.getElementById('st-push').textContent));
+    ok('Setup shows the notifications function is not deployed yet', true);
+    await adm.click('#tu-add');
+    await adm.waitForFunction(() => /10 in the database/.test(document.querySelector('.main').textContent), null, { timeout: 8000 });
+    ok('Adding test users puts 10 people in the database', (await db(adm)).tables.momentum_users.length === 11);
+    await adm.click('a.nav[href="#/users"]'); await adm.waitForSelector('.crumbs:has-text("~/users")');
+    await adm.selectOption('#utag', '');
+    ok('Users list marks test users', (await adm.locator('tbody .pill.test').count()) === 10 && (await adm.locator('tbody tr.click').count()) === 11, `${await adm.locator('tbody .pill.test').count()} / ${await adm.locator('tbody tr.click').count()}`);
+    await adm.click('a.nav[href="#/insights"]'); await adm.waitForSelector('.crumbs:has-text("~/insights")');
+    ok('Insights uses the test users (cohorts over several weeks)', (await adm.locator('table.cohort tbody tr').count()) >= 4 && /Ananya|Kavya|Rohan|Aarav/.test(await adm.textContent('.main')));
+    await shot(adm, 'admin-insights-test');
+    await adm.fill('#cmd', 'open rohan'); await adm.press('#cmd', 'Enter'); await adm.waitForSelector('.u-head');
+    await adm.click('.tab[data-tab="meds"]');
+    const meds = await adm.textContent('#u-body');
+    await adm.click('.tab[data-tab="timeline"]');
+    const tl2 = await adm.textContent('#u-body');
+    ok('Test user Rohan has medicines and a long timeline', /Metformin 500 mg/.test(meds) && (tl2.match(/Timeline \((\d+)/) || [0, 0])[1] > 50, tl2.slice(0, 40));
+    await shot(adm, 'admin-testuser');
+    await adm.click('a.nav[href="#/setup"]'); await adm.waitForSelector('#tu-show');
+    await adm.uncheck('#tu-show'); await adm.waitForFunction(() => document.getElementById('n-users').textContent === '1');
+    ok('Test users can be hidden everywhere', true);
+    await adm.check('#tu-show'); await adm.waitForFunction(() => document.getElementById('n-users').textContent === '11');
+    adm.once('dialog', dlg => dlg.accept());
+    await adm.click('#tu-del');
+    await adm.waitForFunction(() => document.getElementById('n-users').textContent === '1', null, { timeout: 8000 });
+    ok('Removing test users leaves real users alone', (await db(adm)).tables.momentum_users.map(u => u.email).join() === 'priya@test.dev');
 
     /* ---------- the user's app picks up the admin changes ---------- */
     await app.goto(BASE + '/index.html#today'); await app.reload();

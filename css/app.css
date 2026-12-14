@@ -557,3 +557,9 @@ body.onboarding { overflow: hidden; }
 .announce p { margin: 2px 0 0; font-size: 14px; }
 .announce button { margin-left: auto; flex: none; }
 body:has(.scratch-bg) .toasts { top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; z-index: 95; }
+.privacy h3 { font-size: 15px; margin: 16px 0 6px; }
+.privacy ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.privacy p, .privacy li { font-size: 14px; line-height: 1.5; }
+.consent { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.4; margin: 4px 0 8px; }
+.consent input { margin-top: 2px; width: 18px; height: 18px; flex: none; accent-color: var(--accent, #6BA539); }
+.onboard:not([hidden]) ~ .sheet-backdrop, body:has(.onboard:not([hidden])) .sheet-backdrop { z-index: 110; }

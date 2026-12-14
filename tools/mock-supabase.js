@@ -46,6 +46,7 @@
         if (table === 'momentum_announcements') return rows;
         if (!u) return [];
         if (ADMIN_TABLES.includes(table)) return isAdmin() ? rows : [];
+        if (table === 'momentum_push_subs') return isAdmin() ? rows : rows.filter(r => r.user_id === u.id);
         return isAdmin() ? rows : rows.filter(r => r.id === u.id);
       };
       const exec = () => {
@@ -61,6 +62,11 @@
             const i = rows.findIndex(r => r[key] === q.row[key]);
             if (i >= 0) rows[i] = Object.assign({}, rows[i], q.row); else rows.push(Object.assign({ id: rows.length + 1 }, q.row));
             save(d); return ok(null);
+          }
+          if (table === 'momentum_push_subs') {
+            if (!u || q.row.user_id !== u.id) return fail('new row violates row-level security policy');
+            const i = rows.findIndex(r => r.endpoint === q.row.endpoint);
+            if (i >= 0) rows[i] = q.row; else rows.push(q.row); save(d); return ok(null);
           }
           if (!u || q.row.id !== u.id) return fail('new row violates row-level security policy');
           const i = rows.findIndex(r => r.id === q.row.id);
@@ -103,7 +109,22 @@
       };
       return b;
     }
-    return { auth, from, rpc: name => name === 'is_momentum_admin' ? ok(isAdmin()) : fail('no such function') };
+    function rpc(name, args) {
+      if (name === 'is_momentum_admin') return ok(isAdmin());
+      const d = db();
+      if (/^momentum_(add|remove)_test_users$/.test(name)) {
+        if (!d.rev) return fail('Could not find the function public.' + name + ' in the schema cache');
+        if (!isAdmin()) return fail('admins only');
+        const t = d.tables.momentum_users = d.tables.momentum_users || [];
+        if (name === 'momentum_add_test_users') {
+          args.rows.forEach(r => { if (!/^7e57a001-/.test(r.id)) throw new Error('not a test user'); const i = t.findIndex(x => x.id === r.id); if (i >= 0) t.splice(i, 1); t.push(JSON.parse(JSON.stringify(r))); });
+          save(d); return ok(args.rows.length);
+        }
+        const before = t.length; d.tables.momentum_users = t.filter(x => !/^7e57a001-/.test(x.id)); save(d); return ok(before - d.tables.momentum_users.length);
+      }
+      return fail('no such function');
+    }
+    return { auth, from, rpc };
   }
   window.supabase = { createClient };
 })();

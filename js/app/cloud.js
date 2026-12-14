@@ -40,11 +40,13 @@
 
   const C = M.Cloud = {
     get ready() { return !!sb; },
+    get client() { return sb; },
+    url: SB_URL,
     get user() { return user; },
     async init() {
       if (!sb) return null;
       try { const { data } = await sb.auth.getSession(); user = data.session ? data.session.user : null; } catch (e) { user = null; }
-      sb.auth.onAuthStateChange((_e, s) => { user = s ? s.user : null; renderAccount(); });
+      sb.auth.onAuthStateChange((_e, s) => { const was = user; user = s ? s.user : null; renderAccount(); if (!was && user && M.PWA) M.PWA.syncPush(); });
       renderAccount();
       if (user) { try { if (!(await pullAdminEdits())) C.push(); } catch (e) { /* offline */ } }
       return user;
@@ -78,7 +80,7 @@
     schedule() { if (!sb || !user) return; clearTimeout(timer); timer = setTimeout(C.push, 1500); },
     async logOut() { if (sb) { try { await C.push(); await sb.auth.signOut(); } catch (e) { /* ignore */ } } user = null; renderAccount(); },
     async deleteMine() {
-      if (sb && user) { try { await sb.from(TABLE).delete().eq('id', user.id); } catch (e) { /* ignore */ } }
+      if (sb && user) { try { await sb.from('momentum_push_subs').delete().eq('user_id', user.id); } catch (e) { /* ignore */ } try { await sb.from(TABLE).delete().eq('id', user.id); } catch (e) { /* ignore */ } }
       if (sb) { try { await sb.auth.signOut(); } catch (e) { /* ignore */ } }
       user = null;
     },
@@ -89,12 +91,12 @@
     const el = document.getElementById('acct-body'); if (!el) return;
     if (!sb) { el.innerHTML = '<p class="muted">Accounts need the online app. Your data is saved on this device.</p>'; return; }
     if (!user) {
-      el.innerHTML = '<p class="muted">Not signed in. Your data is only on this device.</p><button class="btn btn-primary" type="button" id="acct-login">Sign up or log in</button>';
+      el.innerHTML = '<p class="muted">Not signed in. Your data is only on this device.</p><button class="btn btn-primary" type="button" id="acct-login">Sign up or log in</button><p class="small"><a href="#privacy" data-privacy>Privacy and terms</a></p>';
       el.querySelector('#acct-login').addEventListener('click', () => M.Onboarding.openAccount());
       return;
     }
     el.innerHTML = `<p><b></b><br><span class="muted small">Signed in. Your progress is backed up and syncs across devices.</span></p>
-      <div class="row"><button class="btn btn-ghost" type="button" id="acct-out">Log out</button><button class="btn btn-danger-ghost" type="button" id="acct-del">Delete my account data</button></div>`;
+      <div class="row"><button class="btn btn-ghost" type="button" id="acct-out">Log out</button><button class="btn btn-danger-ghost" type="button" id="acct-del">Delete my account data</button></div><p class="small"><a href="#privacy" data-privacy>Privacy and terms</a></p>`;
     el.querySelector('b').textContent = user.email;
     el.querySelector('#acct-out').addEventListener('click', async () => { await C.logOut(); M.Store.reset(); location.hash = '#today'; location.reload(); });
     el.querySelector('#acct-del').addEventListener('click', () => M.UI.sheet('Delete your account data?', {

@@ -95,7 +95,9 @@ Locked items can be tried on before buying.
 - **Refill reminders** (like Medisafe): add "pills left" to a medicine. The app counts down as you take doses and warns when about 5 days are left.
 - **Your year** (like the GitHub contribution graph): 6 months of activity as a heatmap.
 - **Home-screen shortcuts:** long-press the app icon for Add a task, Today, MOMO and Rewards.
-- **Announcements:** admins can post a banner on everyone's Today screen.
+- **Announcements:** admins can post a banner on everyone's Today screen, and also send it as a phone notification.
+- **Phone notifications** (like any real reminder app): dose and task reminders at their time, plus an 8 pm "keep your streak" nudge, even when the app is closed. See DEPLOY.md.
+- **Privacy and terms:** a plain-language page, and sign-up asks for consent.
 
 ## Accounts and admin
 
@@ -123,7 +125,8 @@ https://nshettyy21-stack.github.io/momentum/ (GitHub Pages). See [DEPLOY.md](DEP
 node tools/e2e.js            # core app: layout, points, medicines, rewards, accessibility (58 checks)
 node tools/e2e-features.js   # check-in, rest day, caregiver alerts, Hindi, user testing, offline (48 checks: also streaks, freezes, scratch card, badges, refills)
 node tools/e2e-momo.js       # setup, wardrobe, hair coverage, coming-soon chat, chat server in test mode (48 checks)
-node tools/e2e-cloud.js ../momentum-admin   # accounts, sync, admin console and admin edits, with a fake Supabase (32 checks: also insights, tags, notes, timeline, announcements)
+node tools/e2e-cloud.js ../momentum-admin   # accounts, consent, sync, admin console, edits, insights, tags, notes, timeline, announcements, test users (42 checks)
+DENO_CERT=... node tools/e2e-push.js         # the phone-notification function under Deno, with a fake database and push service (16 checks)
 ```
 
 ## What a production version needs

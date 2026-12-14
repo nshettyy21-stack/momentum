@@ -45,6 +45,7 @@
         <form id="ob-acct" class="ob-acct" novalidate>
           <div class="field"><label for="ob-email">Email</label><input id="ob-email" type="email" autocomplete="email" required></div>
           <div class="field"><label for="ob-pass">Password</label><input id="ob-pass" type="password" minlength="8" autocomplete="${up ? 'new-password' : 'current-password'}" required></div>
+          ${up ? '<label class="consent"><input type="checkbox" id="ob-consent" required> <span>I agree to the <a href="#privacy" data-privacy>privacy notice and terms</a>. MOMENTUM support can see my account to help me.</span></label>' : ''}
           <p class="form-err" id="ob-err" role="alert"${acctErr ? '' : ' hidden'}></p>
           <button class="btn btn-primary" type="submit" id="ob-acct-btn">${up ? 'Create account' : 'Log in'}</button>
         </form>
@@ -135,6 +136,7 @@
     e.preventDefault();
     const email = $('ob-email').value.trim(), pass = $('ob-pass').value, btn = $('ob-acct-btn'), label = btn.textContent;
     const fail = msg => { acctErr = msg; $('ob-err').textContent = msg; $('ob-err').hidden = false; btn.disabled = false; btn.textContent = label; };
+    if ($('ob-consent') && !$('ob-consent').checked) return fail('Please read and agree to the privacy notice first.');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail('Enter a valid email address.');
     if (pass.length < 8) return fail('Use at least 8 characters for your password.');
     btn.disabled = true; btn.textContent = 'Please wait…';

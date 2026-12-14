@@ -12,5 +12,37 @@ The app is published with **GitHub Pages** from the `main` branch of `nshettyy21
 Published from `nshettyy21-stack/momentum-admin` (`main`): **https://nshettyy21-stack.github.io/momentum-admin/**
 Viewing works straight away. The SQL now also creates the notes/tags and announcements tables. It is safe to run again if you already ran an older version. To allow editing users and recording an admin log, open the console's **Setup** page and run its SQL once in Supabase → SQL Editor.
 
+## Phone notifications (free)
+Reminders at dose and task times, an 8 pm "keep your streak" nudge, and announcements, even when the app is closed.
+- The sender is a Supabase Edge Function, `momentum-push`. Its code is in the admin repo (`setup/momentum-push.ts`), and the admin console's Setup page has a **Copy function code** button with step-by-step instructions.
+- The Setup SQL creates the tables and a schedule (pg_cron) that runs the function every 5 minutes.
+- The function makes its own keys (VAPID) on first run, so there is nothing secret to copy anywhere.
+- People turn it on in the app: Account → Daily reminders (needs an account). On iPhone it works only after **Add to Home Screen** (iOS 16.4 or later).
+- Medicine reminders stay neutral: medicine name, dose and note only. No points or pressure.
+
+## Keeping Supabase awake
+The free plan pauses a project after about a week with no requests. Two things now prevent that:
+- the notification schedule (every 5 minutes), and
+- `.github/workflows/keep-alive.yml`, a tiny read every 2 days using the public key. GitHub turns scheduled workflows off after 60 days without a commit; re-enable it under the repo's **Actions** tab if that happens.
+If it ever pauses anyway: supabase.com → your project → **Restore project**.
+
+## Privacy and consent
+The app has a plain-language **Privacy and terms** page (Account → Privacy and terms, or `#privacy`). Sign-up asks people to agree to it. It covers what is stored, why, who can see it (including the support team), and how to delete everything. It was written with India's DPDP Act 2023 in mind but is not legal advice; have it checked before a real launch, and add a support email.
+
+## Your own web address (optional, about ₹500–1,000 a year)
+1. Buy a domain (for example from GoDaddy, Hostinger, Namecheap or Cloudflare), e.g. `momentumapp.in`.
+2. At the domain seller, add a DNS record: type **CNAME**, name **app**, value **nshettyy21-stack.github.io**.
+3. On GitHub: `momentum` repo → **Settings → Pages → Custom domain** → enter `app.momentumapp.in` → Save, then tick **Enforce HTTPS** (can take up to an hour).
+4. In Supabase: **Authentication → URL Configuration** → set Site URL to the new address.
+5. In `momentum-admin/setup/momentum-push.ts` nothing changes; notifications keep working.
+
+## Google Play Store (optional, $25 one time)
+The app can be packaged for Android as a "Trusted Web Activity" (the real app, full screen, with your icon).
+1. Set up your own web address first (above): Google needs a file at the root of your domain.
+2. Go to **pwabuilder.com**, enter the app's address, choose **Android → Generate package**. It gives you an `.aab` file, a signing key (keep it safe forever) and an `assetlinks.json` file.
+3. Put `assetlinks.json` in the app repo at `.well-known/assetlinks.json` and publish.
+4. Create a Google Play Console account ($25), make a new app, and upload the `.aab`.
+5. New personal accounts must run a closed test with at least 12 testers for 14 days before going public. Play also asks for a privacy policy link (use `…/#privacy`) and a data-safety form (health data: yes; shared with third parties: no; encrypted in transit: yes; users can request deletion: yes).
+
 ## MOMO's personal assistant (AI chat) — switched off
 The app shows "Your personal assistant · Coming soon". The server for it is kept in `server/` for later. To turn it on you'd host that server (for example on Render with `render.yaml`) with `MOMO_AI=1` and an Anthropic API key, which is billed per message.
