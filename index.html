@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MOMENTUM</title>
+<meta name="description" content="Small steps, real rewards: tasks, routines and medicines that earn cashback and food offers.">
+<meta name="theme-color" content="#F2F4EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F130D" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Figtree:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/momo.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <a class="brand" href="#today" aria-label="MOMENTUM, today">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><path d="M20,7 C31,7 36,14 36,23 C36,32 29,36 20,36 C11,36 4,32 4,23 C4,14 9,7 20,7 Z" fill="var(--lime)" stroke="var(--ink)" stroke-width="2.4"/><path d="M20,7 C19,4 21,2 23,1" stroke="var(--ink)" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="14.5" cy="21" r="2.6" fill="var(--ink)"/><circle cx="25.5" cy="21" r="2.6" fill="var(--ink)"/><path d="M16.5,27 Q20,30 23.5,27" stroke="var(--ink)" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
+      <span class="brand-word">MOMENTUM</span>
+    </a>
+    <div class="topbar-right">
+      <a class="plan-badge" id="plan-badge" href="#plans">Basic</a>
+      <a class="points-pill" id="points-pill" href="#rewards" aria-label="Your points">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--coin)"/><path d="M12 6.5l1.7 3.6 3.9.5-2.9 2.7.8 3.9L12 15.3l-3.5 1.9.8-3.9-2.9-2.7 3.9-.5z" fill="var(--coin-deep)"/></svg>
+        <span class="pp-num"><b id="hdr-points" class="tnum">0</b><span id="hdr-worth" class="pp-worth tnum"></span></span>
+      </a>
+      <button class="icon-btn" id="btn-sound" type="button" aria-pressed="true" aria-label="Sound effects">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="snd-on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="snd-off" d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Sections">
+    <a class="tab" href="#today" data-view="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z" fill="currentColor"/></svg><span>Today</span></a>
+    <a class="tab" href="#tasks" data-view="tasks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Tasks</span></a>
+    <a class="tab" href="#momo" data-view="momo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12,4.5 C18,4.5 21,8.5 21,13.5 C21,18.5 17,21 12,21 C7,21 3,18.5 3,13.5 C3,8.5 6,4.5 12,4.5 Z" fill="currentColor"/><path d="M12,4.5 C11.5,3 12.5,1.8 14,1.5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="9" cy="12.5" r="1.4" fill="var(--surface)"/><circle cx="15" cy="12.5" r="1.4" fill="var(--surface)"/><path d="M10,16 Q12,17.6 14,16" stroke="var(--surface)" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg><span>MOMO</span></a>
+    <a class="tab" href="#rewards" data-view="rewards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18v4H3zM5 14h14v7H5zM12 10v11M12 10c-2-4-7-5-7-2s4 2 7 2c3 0 7 1 7-2s-5-2-7 2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Rewards</span></a>
+    <a class="tab" href="#account" data-view="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" fill="currentColor"/></svg><span>Account</span></a>
+  </nav>
+
+  <main>
+    <!-- ================= TODAY ================= -->
+    <section class="view" data-view="today" aria-labelledby="today-hello">
+      <div class="sample-note" id="sample-note" hidden>You're looking at example tasks, medicines and points. <a href="#account">Clear them in Account</a> to start fresh.</div>
+      <div class="today-head">
+        <div><h1 id="today-hello">Hello</h1><p class="muted" id="today-date"></p></div>
+      </div>
+
+      <div class="today-grid">
+        <div class="col">
+          <section class="card summary-card" aria-label="Today's progress">
+            <svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" fill="none" stroke="var(--surface-2)" stroke-width="9"/><circle id="sum-ring" cx="40" cy="40" r="34" fill="none" stroke="var(--lime-deep)" stroke-width="9" stroke-linecap="round" transform="rotate(-90 40 40)"/></svg>
+            <div class="sum-stats">
+              <div><span class="sum-big tnum" id="sum-done">0/0</span><span class="muted small">done today</span></div>
+              <div><span class="sum-big tnum pts" id="sum-earned">+0</span><span class="muted small">points today</span></div>
+            </div>
+            <span class="chip-soft" id="sum-mult"></span>
+          </section>
+
+          <section class="card nudge-card" aria-labelledby="nudge-h">
+            <h2 id="nudge-h">Next tiny step</h2>
+            <p class="nudge-text" id="nudge-text"></p>
+            <div class="row" id="nudge-actions"></div>
+          </section>
+
+          <section class="card" aria-labelledby="meds-h">
+            <div class="card-head"><h2 id="meds-h">Medicines</h2><a class="link small" href="#tasks">Edit schedule</a></div>
+            <ul class="list" id="dose-list"></ul>
+            <p class="empty" id="dose-empty" hidden>No medicines scheduled. Add them in <a href="#tasks">Tasks</a> to get reminders and points.</p>
+          </section>
+
+          <section class="card" aria-labelledby="tasks-h">
+            <div class="card-head"><h2 id="tasks-h">Tasks and routines</h2><span class="head-links"><button class="link small link-btn" type="button" id="btn-rest">Rest day</button><a class="link small" href="#tasks">Add task</a></span></div>
+            <p class="rest-banner" id="rest-banner" hidden>Rest day: tasks are paused with no penalty. Medicines continue as prescribed.</p>
+            <ul class="list" id="task-list"></ul>
+            <p class="empty" id="task-empty" hidden>Nothing planned for today. <a href="#tasks">Add a small task</a> to start earning.</p>
+            <p class="muted small limit-note" id="task-limit"></p>
+          </section>
+        </div>
+
+        <div class="col">
+          <section class="card companion" id="companion" aria-label="Your avatar and MOMO">
+            <div class="duo">
+              <div class="duo-av" id="duo-avatar"></div>
+              <div class="duo-momo" id="duo-momo"></div>
+            </div>
+            <p class="momo-line" id="momo-line" aria-live="polite">Hi! I'm MOMO.</p>
+            <p class="muted small duo-hint">Tap, stroke, tickle or drag MOMO.</p>
+            <div class="level">
+              <div class="level-row"><b id="level-name"></b><span class="muted small tnum" id="level-next"></span></div>
+              <div class="bar"><i id="level-bar"></i></div>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="week-h">
+            <div class="card-head"><h2 id="week-h">This week</h2><span class="muted small tnum" id="week-total"></span></div>
+            <div class="week-chart" id="week-chart"></div>
+          </section>
+
+          <section class="card checkin-card" id="checkin" aria-labelledby="checkin-h">
+            <div class="card-head"><h2 id="checkin-h">Weekly check-in</h2><span class="chip-new" id="checkin-chip" hidden>New</span></div>
+            <p class="checkin-line" id="checkin-line"></p>
+            <div class="checkin-stats" id="checkin-stats"></div>
+            <button class="btn btn-ghost btn-sm" type="button" id="btn-checkin">See your week</button>
+          </section>
+
+          <a class="card cta-card" href="#rewards">
+            <span><b>Turn points into rewards</b><span class="muted small">Google Pay cashback, restaurant and café offers</span></span>
+            <span class="cta-arrow" aria-hidden="true">→</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= MOMO ================= -->
+    <section class="view" data-view="momo" aria-labelledby="momo-title" hidden>
+      <h1 id="momo-title" class="sr-only">MOMO</h1>
+      <div class="room-grid">
+        <div class="room" id="room">
+          <div class="room-bg" aria-hidden="true"><span class="room-window"></span><span class="room-plant"></span><span class="room-rug"></span></div>
+          <div class="room-bubble" id="room-bubble" aria-live="polite" hidden></div>
+          <div class="room-av" id="room-avatar"></div>
+          <div class="room-momo" id="room-momo"></div>
+          <div class="room-level" id="room-level"></div>
+          <div class="room-tabs" role="tablist" aria-label="MOMO screen">
+            <button class="room-tab" role="tab" type="button" id="rt-talk" aria-selected="true" aria-controls="room-talk">Talk to MOMO</button>
+            <button class="room-tab" role="tab" type="button" id="rt-dress" aria-selected="false" aria-controls="room-dress">Dress up</button>
+          </div>
+        </div>
+        <section class="card room-panel" id="room-talk" role="tabpanel" aria-labelledby="rt-talk">
+          <div class="chat-head"><b>Ask MOMO</b><span class="chip-soft" id="chat-mode">Built-in tips</span></div>
+          <ol class="chat-log" id="momo-chat-log" aria-live="polite"></ol>
+          <div class="chat-chips" id="chat-chips"></div>
+          <form class="chat-form" id="chat-form" autocomplete="off">
+            <label class="sr-only" for="chat-input">Message MOMO</label>
+            <input id="chat-input" type="text" maxlength="500" placeholder="Ask for a tip, a pep talk or help with the app">
+            <button class="mic" type="button" id="chat-mic" aria-label="Talk to MOMO with your voice" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
+            <button class="btn btn-primary" type="submit">Send</button>
+          </form>
+          <label class="check-row small"><input type="checkbox" id="chat-speak"> Read MOMO's replies aloud</label>
+          <p class="muted small chat-note">MOMO gives general wellbeing tips and answers questions about the app. It can't change your tasks, medicines or settings, and it isn't a doctor. In an emergency call 112.</p>
+        </section>
+        <section class="card room-panel" id="room-dress" role="tabpanel" aria-labelledby="rt-dress" hidden>
+          <div class="seg" role="group" aria-label="Who are you dressing?">
+            <button type="button" class="seg-b" id="dw-avatar" aria-pressed="true">You</button>
+            <button type="button" class="seg-b" id="dw-momo" aria-pressed="false">MOMO</button>
+          </div>
+          <div class="chips" id="dress-cats"></div>
+          <div id="dress-body"></div>
+          <p class="muted small" id="dress-note"></p>
+        </section>
+      </div>
+    </section>
+
+    <!-- ================= TASKS ================= -->
+    <section class="view" data-view="tasks" aria-labelledby="tasks-title" hidden>
+      <h1 id="tasks-title">Your plan</h1>
+      <p class="muted lede">Set up the tasks, routines and medicines you want help with. Small tasks are easier to start, and they still earn points.</p>
+      <div class="manage-grid">
+        <div class="col">
+          <section class="card" aria-labelledby="mt-h">
+            <h2 id="mt-h">Tasks and routines</h2>
+            <ul class="list" id="manage-tasks"></ul>
+            <p class="empty" id="manage-tasks-empty" hidden>No tasks yet. Add one below.</p>
+          </section>
+          <form class="card form" id="task-form" autocomplete="off">
+            <h2 id="task-form-h">Add a task or routine</h2>
+            <div class="field"><label for="tf-title">What do you want to do?</label><input id="tf-title" type="text" maxlength="70" placeholder="e.g. 20-minute evening walk" required></div>
+            <div class="field-row">
+              <div class="field"><label for="tf-cat">Category</label><select id="tf-cat"><option value="health">Health</option><option value="fitness">Fitness</option><option value="mind">Mind</option><option value="routine">Routine</option><option value="chore">Chore</option><option value="work">Work</option></select></div>
+              <div class="field"><label for="tf-repeat">Repeats</label><select id="tf-repeat"><option value="daily">Every day</option><option value="weekdays">Weekdays</option><option value="once">Today only</option></select></div>
+            </div>
+            <div class="field-row">
+              <div class="field"><label for="tf-size">Effort</label><select id="tf-size"><option value="s">Small (under 5 min)</option><option value="m" selected>Medium (5–20 min)</option><option value="l">Big (20+ min)</option></select><p class="hint" id="tf-size-hint"></p></div>
+              <div class="field"><label for="tf-time">Reminder time <span class="muted">(optional)</span></label><input id="tf-time" type="time"></div>
+            </div>
+            <div class="field"><label for="tf-tiny">Tiny version for low-energy days <span class="muted">(optional)</span></label><input id="tf-tiny" type="text" maxlength="60" placeholder="e.g. Just put on your shoes"></div>
+            <div class="row"><button class="btn btn-primary" type="submit" id="tf-submit">Add task</button><button class="btn btn-ghost" type="button" id="tf-cancel" hidden>Cancel</button></div>
+          </form>
+        </div>
+        <div class="col">
+          <section class="card" aria-labelledby="mm-h">
+            <h2 id="mm-h">Medicines</h2>
+            <ul class="list" id="manage-meds"></ul>
+            <p class="empty" id="manage-meds-empty" hidden>No medicines added.</p>
+          </section>
+          <form class="card form" id="med-form" autocomplete="off">
+            <h2 id="med-form-h">Add a medicine</h2>
+            <div class="field"><label for="mf-name">Medicine name</label><input id="mf-name" type="text" maxlength="50" placeholder="As written on the strip or prescription" required></div>
+            <div class="field-row">
+              <div class="field"><label for="mf-dose">Dose</label><input id="mf-dose" type="text" maxlength="30" placeholder="e.g. 1 tablet"></div>
+              <div class="field"><label for="mf-note">Note <span class="muted">(optional)</span></label><input id="mf-note" type="text" maxlength="40" placeholder="e.g. After food"></div>
+            </div>
+            <fieldset class="field"><legend>Times each day</legend><div id="mf-times" class="times"></div><button class="btn btn-ghost btn-sm" type="button" id="mf-add-time">Add another time</button></fieldset>
+            <div class="row"><button class="btn btn-primary" type="submit" id="mf-submit">Add medicine</button><button class="btn btn-ghost" type="button" id="mf-cancel" hidden>Cancel</button></div>
+          </form>
+          <section class="card safety-card" aria-labelledby="safe-h">
+            <h2 id="safe-h">How medicine points work</h2>
+            <ul class="bullets">
+              <li>Each dose on your schedule earns points once, when you log it.</li>
+              <li>Extra doses don't earn anything. New medicines and schedule changes earn from the next day.</li>
+              <li>A skipped dose never costs you points or breaks anything.</li>
+              <li>Points reward keeping your routine. Never take, skip or change a dose because of points. Follow your doctor's advice, and pause a medicine here if they stop it.</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= REWARDS ================= -->
+    <section class="view" data-view="rewards" aria-labelledby="rw-title" hidden>
+      <h1 id="rw-title">Rewards</h1>
+      <div class="rw-head card">
+        <div><span class="muted small">Your points</span><div class="rw-big tnum" id="rw-points">0</div><div class="muted small" id="rw-worth"></div></div>
+        <div class="rw-claim"><span class="small" id="rw-claim"></span><div class="bar"><i id="rw-claim-bar"></i></div><a class="link small" href="#plans">Monthly limits depend on your plan</a></div>
+      </div>
+      <div class="chips" id="rw-filters"></div>
+      <div class="reward-grid" id="rw-grid"></div>
+      <div class="rw-bottom">
+        <section class="card" aria-labelledby="codes-h"><h2 id="codes-h">Claimed rewards</h2><ul class="list" id="rw-codes"></ul><p class="empty" id="rw-codes-empty" hidden>Nothing claimed yet.</p></section>
+        <section class="card" aria-labelledby="hist-h"><h2 id="hist-h">Points history</h2><ul class="list" id="rw-history"></ul><p class="empty" id="rw-history-empty" hidden>Complete a task to earn your first points.</p></section>
+      </div>
+      <p class="muted small fine">10 points = ₹1. Partner offers and cashback shown here are demo content in this prototype.</p>
+    </section>
+
+    <!-- ================= PLANS ================= -->
+    <section class="view" data-view="plans" aria-labelledby="plans-title" hidden>
+      <a class="link small" href="#account">← Account</a>
+      <h1 id="plans-title">Plans</h1>
+      <p class="muted lede">One subscription, real rewards. Complete your tasks and doses, earn points, and claim them as cashback or food offers.</p>
+      <div class="plan-grid" id="plan-cards"></div>
+      <p class="muted small fine">Billed monthly by UPI AutoPay. Cancel anytime. Prototype: no payment is taken.</p>
+    </section>
+
+    <!-- ================= ACCOUNT ================= -->
+    <section class="view" data-view="account" aria-labelledby="acc-title" hidden>
+      <h1 id="acc-title">Account</h1>
+      <div class="manage-grid">
+        <div class="col">
+          <a class="card cta-card" href="#plans"><span><b>Your plan</b><span class="muted small">Compare Basic ₹299 and Plus ₹399</span></span><span class="cta-arrow" aria-hidden="true">→</span></a>
+          <section class="card" aria-labelledby="cg-h"><div class="card-head"><h2 id="cg-h">Caregiver access</h2><span class="badge-plus">Plus</span></div><div id="cg-body"></div></section>
+          <section class="card" aria-labelledby="av-h">
+            <h2 id="av-h">Your avatar</h2>
+            <div class="avatar-mini"><div class="avatar-stage" id="avatar-stage"></div><div><p class="muted">Change your hair, clothes and MOMO's outfits in the wardrobe. Basics are free; special items cost points.</p><a class="btn btn-primary" href="#momo" id="btn-open-wardrobe">Open wardrobe</a></div></div>
+          </section>
+        </div>
+        <div class="col">
+          <form class="card prefs" onsubmit="return false" aria-labelledby="pref-h">
+            <h2 id="pref-h">Settings</h2>
+            <label class="pref"><span>Daily reminders<small>Notifications for task and dose times</small></span><input type="checkbox" class="switch" id="p-reminders"></label>
+            <label class="pref"><span>Show MOMO companion</span><input type="checkbox" class="switch" id="p-companion"></label>
+            <label class="pref"><span>How chatty is MOMO?</span><select id="p-chat"><option value="quiet">Quiet</option><option value="normal">Normal</option><option value="chatty">Chatty</option></select></label>
+            <label class="pref"><span>Cheeky humour<small>Off keeps MOMO purely sweet</small></span><input type="checkbox" class="switch" id="p-sass"></label>
+            <label class="pref"><span>Gentle suggestions<small>MOMO points at your easiest next task</small></span><input type="checkbox" class="switch" id="p-sugg"></label>
+            <label class="pref"><span>MOMO naps when left alone</span><input type="checkbox" class="switch" id="p-sleep"></label>
+            <label class="pref"><span>Sound effects</span><input type="checkbox" class="switch" id="p-sound"></label>
+            <label class="pref"><span>Volume</span><input type="range" id="p-volume" min="0" max="1" step="0.05"></label>
+            <label class="pref"><span>Motion</span><select id="p-motion"><option value="system">Match my device</option><option value="full">Full animation</option><option value="reduce">Reduced</option></select></label>
+            <label class="pref"><span>Language · भाषा<small>Hindi covers the main screens</small></span><select id="p-lang"><option value="en">English</option><option value="hi">हिन्दी</option></select></label>
+            <div class="pref" id="install-row" hidden><span>Install MOMENTUM<small>Add it to your home screen and use it offline</small></span><button class="btn btn-primary btn-sm" type="button" id="btn-install">Install</button></div>
+            <p class="muted small" id="notif-note" hidden></p>
+            <label class="pref"><span>Theme</span><select id="p-theme"><option value="system">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+          </form>
+          <section class="card" aria-labelledby="study-h" id="study-card">
+            <h2 id="study-h">User testing mode</h2>
+            <div id="study-body"></div>
+          </section>
+          <section class="card" aria-labelledby="promise-h">
+            <h2 id="promise-h">Our promises</h2>
+            <ul class="bullets">
+              <li>No guilt. Missed tasks move to tomorrow with no penalty, and points never go down for a missed dose.</li>
+              <li>Medicines stay calm. MOMO never uses sadness or pressure about medicine, and points are capped to your schedule.</li>
+              <li>Nothing decays while you're away.</li>
+              <li>Fixed point values and clear monthly limits. No lucky draws.</li>
+            </ul>
+            <div class="row">
+              <button class="btn btn-ghost" type="button" id="btn-clear-sample">Clear example data</button>
+              <button class="btn btn-danger-ghost" type="button" id="btn-reset">Reset everything</button>
+            </div>
+            <div class="reset-confirm" id="reset-confirm" hidden><p>This clears all tasks, medicines, points and settings on this device.</p><div class="row"><button class="btn btn-danger" type="button" id="btn-reset-yes">Reset everything</button><button class="btn btn-ghost" type="button" id="btn-reset-no">Keep my data</button></div></div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<aside class="study-panel" id="study-panel" hidden aria-label="User testing session"></aside>
+<div class="onboard" id="onboard" hidden role="dialog" aria-modal="true" aria-labelledby="ob-title"></div>
+<div class="sheet-backdrop" id="sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><h2 id="sheet-title"></h2><div id="sheet-body"></div></div>
+</div>
+
+<script src="js/core/store.js"></script>
+<script src="js/core/sound.js"></script>
+<script src="js/momo/emotions.js"></script>
+<script src="js/momo/wardrobe-items.js"></script>
+<script src="js/momo/character.js"></script>
+<script src="js/momo/state-machine.js"></script>
+<script src="js/momo/gestures.js"></script>
+<script src="js/momo/dialogue.js"></script>
+<script src="js/momo/brain.js"></script>
+<script src="js/app/economy.js"></script>
+<script src="js/app/ui.js"></script>
+<script src="js/app/avatar.js"></script>
+<script src="js/app/closet.js"></script>
+<script src="js/app/momo-advice.js"></script>
+<script src="js/app/today.js"></script>
+<script src="js/app/manage.js"></script>
+<script src="js/app/rewards.js"></script>
+<script src="js/app/account.js"></script>
+<script src="js/app/week.js"></script>
+<script src="js/app/care.js"></script>
+<script src="js/app/study.js"></script>
+<script src="js/app/pwa.js"></script>
+<script src="js/app/momo-room.js"></script>
+<script src="js/app/onboarding.js"></script>
+<script src="js/app/i18n.js"></script>
+<script src="js/app/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# One-click setup for Render (render.com): New → Blueprint → pick this repository.
+# Render asks for ANTHROPIC_API_KEY when you create it; the key stays on the server.
+services:
+  - type: web
+    name: momentum
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/momo/health
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: TRUST_PROXY
+        value: "1"
+      - key: NODE_VERSION
+        value: "22"
+      - key: MOMO_DAILY_LIMIT
+        value: "500"
+      - key: MOMO_USER_DAILY
+        value: "60"
