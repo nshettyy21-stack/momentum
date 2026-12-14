@@ -16,6 +16,7 @@
   function canNotify() { return 'Notification' in window && web; }
 
   async function notify(title, body, tag) {
+    if (M.Season) title = M.Season.title(title);
     if (canNotify() && Notification.permission === 'granted') {
       try {
         if (reg && reg.showNotification) { await reg.showNotification(title, { body, tag, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' }); return; }

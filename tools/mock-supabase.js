@@ -14,7 +14,9 @@
     const sKey = 'mock.session.' + ((opts && opts.auth && opts.auth.storageKey) || 'default');
     const session = () => { try { return JSON.parse(localStorage.getItem(sKey)); } catch (e) { return null; } };
     const cur = () => (session() || {}).user || null;
-    const isAdmin = () => { const u = cur(); return !!u && db().admins.includes(u.email); };
+    const teamRole = () => { const u = cur(), d = db(); if (!u || !d.rev) return null; const t = ((d.tables.momentum_admins) || []).find(r => r.email.toLowerCase() === u.email.toLowerCase() && r.active !== false); return t ? t.role : null; };
+    const isAdmin = () => { const u = cur(); return !!u && (db().admins.includes(u.email) || teamRole() === 'admin'); };
+    const isStaff = () => isAdmin() || teamRole() === 'support';
     const listeners = [];
     const setSession = s => { if (s) localStorage.setItem(sKey, JSON.stringify(s)); else localStorage.removeItem(sKey); listeners.forEach(cb => cb(s ? 'SIGNED_IN' : 'SIGNED_OUT', s)); };
 
@@ -40,10 +42,12 @@
 
     function from(table) {
       const q = { table, op: 'select', filters: [], row: null, order: null, lim: null, single: false, maybe: false, cols: '*' };
-      const ADMIN_TABLES = ['momentum_admin_log', 'momentum_admin_notes', 'momentum_announcements'];
+      const ADMIN_TABLES = ['momentum_admin_log', 'momentum_admin_notes', 'momentum_announcements', 'momentum_settings', 'momentum_admins'];
+      const OWNED = ['momentum_tickets', 'momentum_ticket_msgs'];
       const visible = rows => {
         const u = cur();
-        if (table === 'momentum_announcements') return rows;
+        if (table === 'momentum_announcements' || table === 'momentum_settings') return rows;
+        if (OWNED.includes(table)) return isStaff() ? rows : u ? rows.filter(r => r.user_id === u.id) : [];
         if (!u) return [];
         if (ADMIN_TABLES.includes(table)) return isAdmin() ? rows : [];
         if (table === 'momentum_push_subs') return isAdmin() ? rows : rows.filter(r => r.user_id === u.id);
@@ -51,6 +55,7 @@
       };
       const exec = () => {
         const d = db(), u = cur();
+        if ((ADMIN_TABLES.includes(table) || OWNED.includes(table)) && !d.rev && q.op === 'select') return fail(`relation "public.${table}" does not exist`);
         if (ADMIN_TABLES.includes(table) && !d.rev) return fail(`relation "public.${table}" does not exist`);
         const rows = d.tables[table] || (d.tables[table] = []);
         const match = r => q.filters.every(([k, v]) => r[k] === v);
@@ -74,14 +79,24 @@
           if (!d.rev) rows.forEach(r => delete r.admin_rev);
           save(d); return ok(null);
         }
+        if (q.op === 'update' && OWNED.includes(table)) {
+          if (!d.rev) return fail(`relation "public.${table}" does not exist`);
+          rows.filter(match).filter(r => isStaff() || (u && r.user_id === u.id)).forEach(r => Object.assign(r, q.row)); save(d); return ok(null);
+        }
         if (q.op === 'update') {
           if (!isAdmin()) return fail('permission denied');
           if (!d.rev && 'admin_rev' in q.row) return fail('column "admin_rev" of relation "momentum_users" does not exist');
           rows.filter(match).forEach(r => Object.assign(r, q.row)); save(d); return ok(null);
         }
         if (q.op === 'insert') {
-          if (!isAdmin()) return fail('permission denied');
-          rows.push(Object.assign({ id: rows.length + 1, at: new Date().toISOString() }, q.row)); save(d); return ok(null);
+          if (OWNED.includes(table)) {
+            if (!d.rev) return fail(`relation "public.${table}" does not exist`);
+            if (!isStaff() && !(u && q.row.user_id === u.id)) return fail('new row violates row-level security policy');
+          } else if (table === 'momentum_admin_log' && isStaff() && u && q.row.admin_email === u.email) { /* staff log their own actions */
+          } else if (!isAdmin()) return fail('permission denied');
+          const now = new Date().toISOString();
+          const r = Object.assign({ id: rows.reduce((m, x) => Math.max(m, +x.id || 0), 0) + 1, at: now }, table === 'momentum_tickets' ? { created_at: now, updated_at: now, status: 'open' } : {}, q.row);
+          rows.push(r); save(d); return ok(q.single ? JSON.parse(JSON.stringify(r)) : null);
         }
         if (q.op === 'delete') {
           const keep = rows.filter(r => !(match(r) && (isAdmin() || (!adminOnly && u && r.id === u.id))));
@@ -103,7 +118,7 @@
         maybeSingle() { q.maybe = true; return exec(); },
         upsert(row, opts) { q.op = 'upsert'; q.row = row; q.opts = opts; return exec(); },
         update(row) { q.op = 'update'; q.row = row; return b; },
-        insert(row) { q.op = 'insert'; q.row = row; return exec(); },
+        insert(row) { q.op = 'insert'; q.row = row; return b; },
         delete() { q.op = 'delete'; return b; },
         then(res, rej) { return exec().then(res, rej); }
       };
@@ -112,6 +127,7 @@
     function rpc(name, args) {
       if (name === 'is_momentum_admin') return ok(isAdmin());
       const d = db();
+      if (name === 'momentum_my_role') return d.rev ? ok(isAdmin() ? 'admin' : isStaff() ? 'support' : null) : fail('Could not find the function public.momentum_my_role in the schema cache');
       if (/^momentum_(add|remove)_test_users$/.test(name)) {
         if (!d.rev) return fail('Could not find the function public.' + name + ' in the schema cache');
         if (!isAdmin()) return fail('admins only');

@@ -32,6 +32,8 @@
       <li>Turn notifications or caregiver alerts off whenever you like.</li>
       <li>Withdraw consent at any time by deleting your data. You can also ask us to correct or erase it, or raise a concern with the Data Protection Board of India.</li>
     </ul>
+    <h3>Contact</h3>
+    <p>Email <a class="link" href="mailto:nshettyy21@gmail.com">nshettyy21@gmail.com</a>, or chat with us in Account → Help &amp; support. Support messages are stored with your account so we can help you.</p>
     <h3>Health note</h3>
     <p>MOMENTUM helps you remember and keep going. It is not medical advice. Always follow your doctor's instructions about your medicines. Points are never given for extra doses.</p>
     <h3>Terms in short</h3>

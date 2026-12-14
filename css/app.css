@@ -600,3 +600,49 @@ a.card:active, .sheet-option:active, .chip:active, .reward:active { transform: s
 @media (prefers-reduced-motion: reduce) { .tab svg, .toast, a.card, .chip, .reward { transition: none; } }
 .reduce-motion .tab svg, .reduce-motion .toast { transition: none; }
 main { overflow-x: clip; }
+
+/* ---------------- help & support ---------------- */
+.sup-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.sup-item { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; border: 0; border-radius: 14px; padding: 10px 12px; background: var(--surface-2); cursor: pointer; color: var(--ink); }
+.sup-item > span:first-child { display: grid; min-width: 0; }
+.sup-item b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sup-item.unread { box-shadow: inset 3px 0 0 var(--calm); }
+.sup-st { font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 99px; background: var(--surface); color: var(--ink-2); white-space: nowrap; }
+.sup-item.unread .sup-st { background: var(--calm); color: #fff; }
+.sup-st.closed { color: var(--lime-text); }
+.sup-form textarea, .sup-compose textarea { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--surface); color: var(--ink); font: inherit; resize: vertical; }
+.sup-panel { position: fixed; inset: 0; z-index: 70; display: grid; grid-template-rows: auto 1fr auto; background: var(--bg); max-width: 720px; margin: 0 auto; padding: env(safe-area-inset-top, 0px) max(12px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(12px, env(safe-area-inset-left, 0px)); }
+.sup-head { display: flex; gap: 12px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+.sup-head h2 { font-size: 18px; }
+.sup-head p { margin: 0; }
+.sup-thread { overflow-y: auto; padding: 14px 4px; display: flex; flex-direction: column; gap: 8px; }
+.sup-msg { max-width: 82%; padding: 9px 13px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); align-self: flex-start; }
+.sup-msg.me { align-self: flex-end; background: var(--lime); color: var(--accent-ink); border-bottom-right-radius: 6px; }
+.sup-msg.them { border-bottom-left-radius: 6px; }
+.sup-msg p { margin: 0; overflow-wrap: anywhere; }
+.sup-who { display: block; font-size: 11.5px; font-weight: 800; color: var(--calm-text); margin-bottom: 2px; }
+.sup-time { display: block; font-size: 11px; opacity: .6; margin-top: 3px; text-align: right; }
+.sup-compose { display: flex; gap: 8px; align-items: flex-end; padding: 10px 4px 12px; border-top: 1px solid var(--line); }
+.sup-compose textarea { min-height: 44px; max-height: 140px; }
+body.sup-open { overflow: hidden; }
+body.sup-open .tabs { display: none; }
+.tab { position: relative; }
+.tab-dot { position: absolute; top: 4px; right: 14px; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 2px var(--surface); }
+:root.glass .sup-panel { background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); }
+:root.glass .sup-msg.them { background: var(--glass-strong); }
+
+/* ---------------- about (easter egg) ---------------- */
+.about-line { text-align: center; margin: 22px 0 6px; line-height: 2; }
+.about-ver { border: 0; background: none; color: var(--ink-2); font-size: 12.5px; cursor: default; padding: 4px 10px; -webkit-user-select: none; user-select: none; }
+.about-hero { text-align: center; margin-bottom: 4px; }
+.about-momo { font-size: 54px; display: inline-block; animation: about-bounce 1.2s cubic-bezier(.3,1.6,.5,1) infinite alternate; }
+@keyframes about-bounce { to { transform: translateY(-8px) rotate(6deg); } }
+.about-found { font-weight: 800; color: var(--lime-text); margin: 2px 0 6px; }
+.about h3 { font-size: 15px; margin: 14px 0 4px; }
+.about p, .about li { font-size: 14px; line-height: 1.55; margin: 0; }
+.about ul { padding-left: 18px; margin: 0; display: grid; gap: 4px; }
+.confetti { position: fixed; inset: 0; pointer-events: none; z-index: 120; overflow: hidden; }
+.confetti i { position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 2px; animation: confetti-fall linear forwards; }
+@keyframes confetti-fall { to { transform: translate3d(var(--dx), 105vh, 0) rotate(var(--r)); } }
+@media (prefers-reduced-motion: reduce) { .about-momo { animation: none; } }
+@media (min-width: 760px) { .sup-panel { box-shadow: 0 0 0 100vmax rgba(15, 25, 10, .28), 0 20px 60px rgba(0,0,0,.25); } :root.glass .sup-panel { background: color-mix(in srgb, var(--bg) 94%, transparent); } }

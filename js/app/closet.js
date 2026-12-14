@@ -31,6 +31,7 @@
     { id: 'varsity', slot: 'top', name: 'Varsity jacket', price: 200, color: '#2B3550', draw: () => ({ torso: `<path d="${TORSO}" fill="#2B3550"/><path d="M60,92 V178" stroke="#F4F4F0" stroke-width="2" stroke-dasharray="3 5"/><text x="46" y="124" font-family="Fredoka, sans-serif" font-weight="700" font-size="16" fill="#B8F04A">M</text><path d="M35,170 Q60,180 85,170" stroke="#B8F04A" stroke-width="4" fill="none"/>`, sleeve: sleeve('#F4F4F0', 60, s => `<rect x="${armX(s) - 0.5}" y="146" width="14" height="5" fill="#B8F04A"/>`) }) },
     { id: 'bandhgala', slot: 'top', name: 'Gold-trim bandhgala', price: 300, plus: true, color: '#3A1F5C', draw: () => ({ torso: `<path d="${TORSO}" fill="#3A1F5C"/><path d="M60,90 V178" stroke="#F5BE2E" stroke-width="2.5"/><g fill="#F5BE2E"><circle cx="60" cy="102" r="2"/><circle cx="60" cy="116" r="2"/><circle cx="60" cy="130" r="2"/><circle cx="60" cy="144" r="2"/></g><path d="M52,90 Q60,94 68,90" stroke="#F5BE2E" stroke-width="3" fill="none"/><path d="M35,172 Q60,180 85,172" stroke="#F5BE2E" stroke-width="2.5" fill="none"/>`, sleeve: sleeve('#3A1F5C', 60, s => `<rect x="${armX(s) - 0.5}" y="150" width="14" height="4" fill="#F5BE2E"/>`) }) },
     { id: 'neon-run', slot: 'top', name: 'Neon run jacket', price: 250, plus: true, color: '#B8F04A', draw: () => ({ torso: `<path d="${TORSO}" fill="#1F2A14"/><path d="M40,100 L80,140 M40,140 L56,156" stroke="#B8F04A" stroke-width="6" stroke-linecap="round"/><path d="M60,92 V178" stroke="#B8F04A" stroke-width="2"/>`, sleeve: sleeve('#1F2A14', 60, s => `<rect x="${armX(s) - 0.5}" y="120" width="14" height="5" fill="#B8F04A"/>`) }) },
+    { id: 'xmas-sweater', slot: 'top', name: 'Christmas sweater', price: 150, season: 'christmas', color: '#B3202E', draw: () => ({ torso: `<path d="${TORSO}" fill="#B3202E"/><path d="M35,118 l6,-6 6,6 6,-6 6,6 6,-6 6,6 6,-6 6,6 6,-6 6,6" fill="none" stroke="#F4F4F0" stroke-width="3" stroke-linejoin="round"/><path d="M35,166 l6,-6 6,6 6,-6 6,6 6,-6 6,6 6,-6 6,6 6,-6 6,6" fill="none" stroke="#F4F4F0" stroke-width="3" stroke-linejoin="round"/><path d="M60,124 L70,146 L50,146 Z" fill="#2E8B3E"/><path d="M60,132 L72,154 L48,154 Z" fill="#2E8B3E"/><rect x="57" y="154" width="6" height="5" fill="#7A4A22"/><circle cx="60" cy="123" r="2.6" fill="#F5BE2E"/><circle cx="55" cy="144" r="1.8" fill="#F5BE2E"/><circle cx="65" cy="150" r="1.8" fill="#F4F4F0"/>`, sleeve: sleeve('#B3202E', 58, s => `<path d="M${armX(s)},144 h14" stroke="#F4F4F0" stroke-width="3"/>`) }) },
     /* bottoms */
     { id: 'jeans', slot: 'bottom', name: 'Jeans', price: 0, tint: true, draw: c => pants(c, 72, s => `<path d="M${legX(s) + 3},180 v60" stroke="${sh(c, 0.2)}" stroke-width="1.2"/>`) },
     { id: 'track', slot: 'bottom', name: 'Track pants', price: 0, tint: true, draw: c => pants(c, 74, s => `<rect x="${legX(s) + (s === 'l' ? 0 : 10)}" y="172" width="3" height="70" fill="#FFFFFFCC"/>`) },
@@ -47,6 +48,8 @@
     /* hats */
     { id: 'cap', slot: 'hat', name: 'Cap', price: 60, tint: true, draw: c => ({ head: `<path d="M31,46 C30,22 90,22 89,46 Z" fill="${c}"/><path d="M60,46 L98,46 Q100,51 94,52 L60,50 Z" fill="${sh(c, -0.25)}"/><circle cx="60" cy="25" r="2.5" fill="${sh(c, -0.25)}"/>` }) },
     { id: 'beanie', slot: 'hat', name: 'Beanie', price: 60, tint: true, draw: c => ({ head: `<path d="M31,48 C29,20 91,20 89,48 Z" fill="${c}"/><rect x="29" y="42" width="62" height="10" rx="5" fill="${sh(c, -0.2)}"/><circle cx="60" cy="18" r="6" fill="${sh(c, 0.3)}"/>` }) },
+    { id: 'santa-hat', slot: 'hat', name: 'Santa hat', price: 90, season: 'christmas', color: '#D7263D', draw: () => ({ head: `<path d="M31,46 C32,14 74,6 100,32 C86,24 74,28 89,46 Z" fill="#D7263D"/><rect x="28" y="39" width="64" height="12" rx="6" fill="#F4F4F0"/><circle cx="100" cy="34" r="7" fill="#F4F4F0"/>` }) },
+    { id: 'reindeer', slot: 'hat', name: 'Reindeer antlers', price: 80, season: 'christmas', color: '#7A4A22', draw: () => ({ head: `<g fill="none" stroke="#7A4A22" stroke-width="4" stroke-linecap="round"><path d="M42,34 C38,22 30,16 26,6 M36,22 L26,22 M33,14 L40,8"/><path d="M78,34 C82,22 90,16 94,6 M84,22 L94,22 M87,14 L80,8"/></g><path d="M33,44 C40,32 80,32 87,44" stroke="#3B2A1A" stroke-width="5" fill="none" stroke-linecap="round"/>` }) },
     { id: 'halo-band', slot: 'hat', name: 'Gold headband', price: 180, plus: true, color: '#F5BE2E', draw: () => ({ head: `<path d="M33,44 C40,32 80,32 87,44" stroke="#F5BE2E" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M60,30 l3,6 6,1 -4.5,4 1,6 -5.5,-3 -5.5,3 1,-6 -4.5,-4 6,-1 Z" fill="#F5BE2E"/>` }) },
     /* eyewear */
     { id: 'glasses', slot: 'eyes', name: 'Glasses', price: 0, draw: () => ({ face: '<g fill="none" stroke="#2B2B33" stroke-width="2.4"><circle cx="50" cy="58" r="8"/><circle cx="70" cy="58" r="8"/><path d="M58,58 L62,58 M42,57 L34,55 M78,57 L86,55"/></g>' }) },
@@ -66,12 +69,13 @@
   const MOMO_FREE = ['tee-momentum', 'sneakers-white', 'beanie-mint'];
 
   function momoRule(id) {
+    if (M.Season && M.Season.gift('momo', id)) return { kind: 'free' };
     if (MOMO_FREE.includes(id)) return { kind: 'free' };
     if (MOMO_LEVEL[id]) return { kind: 'level', level: MOMO_LEVEL[id], name: E().LEVELS[MOMO_LEVEL[id] - 1].name };
     const it = M.Wardrobe.byId[id];
     return { kind: MOMO_PLUS.includes(id) ? 'plus' : 'shop', price: it ? it.price : 0 };
   }
-  function avRule(id) { const it = AV_BY[id]; return it.price === 0 ? { kind: 'free' } : { kind: it.plus ? 'plus' : 'shop', price: it.price }; }
+  function avRule(id) { const it = AV_BY[id]; if (M.Season && M.Season.gift('avatar', id)) return { kind: 'free' }; return it.price === 0 ? { kind: 'free' } : { kind: it.plus ? 'plus' : 'shop', price: it.price }; }
 
   const curLevel = () => E().level(S().lifetime).n;
   function owned(who, id) {
@@ -116,6 +120,8 @@
     AV, AV_BY, MOMO_LEVEL, MOMO_PLUS, MOMO_FREE,
     AV_SLOTS: [{ id: 'top', name: 'Tops' }, { id: 'bottom', name: 'Bottoms' }, { id: 'shoes', name: 'Shoes' }, { id: 'hat', name: 'Hats' }, { id: 'eyes', name: 'Eyewear' }, { id: 'extra', name: 'Extras' }],
     OPTIONAL: ['hat', 'eyes', 'extra'],
-    owned, lock, buy, draw, normalizeAvatar, momoRule, avRule
+    owned, lock, buy, draw, normalizeAvatar, momoRule, avRule,
+    /** Seasonal items show only during their event, or once you own them. */
+    visible(it) { return !it.season || (M.Season && M.Season.running()) || (S().closet.owned || []).includes(it.id); }
   };
 })(window.Momentum = window.Momentum || {});

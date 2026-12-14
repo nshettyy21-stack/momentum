@@ -193,7 +193,7 @@
         return;
       }
       const grid = U.el('div', { class: 'dress-grid' });
-      M.Closet.AV.filter(i => i.slot === cat).forEach(it => {
+      M.Closet.AV.filter(i => i.slot === cat && M.Closet.visible(i)).forEach(it => {
         const wearing = a[cat] === it.id, l = M.Closet.lock('avatar', it.id), rule = M.Closet.avRule(it.id);
         const b = itemCard(it, wearing, l, rule);
         b.addEventListener('click', () => {

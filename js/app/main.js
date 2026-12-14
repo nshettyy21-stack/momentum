@@ -76,6 +76,10 @@
     M.Habits.init();
     M.Privacy.init();
     M.Motion.init();
+    M.Season.init();
+    M.Sfx.init();
+    M.Support.init();
+    M.About.init();
     M.Study.init();
     M.PWA.init();
     M.Room.init();

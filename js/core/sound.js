@@ -77,7 +77,20 @@
     shutter() { noise(.05, { freq: 3000, vol: .35 }); noise(.08, { freq: 1800, vol: .25, delay: .06 }); },
     tick()    { tone(1200, .03, { type: 'square', vol: .06 }); },
     wrong()   { tone(220, .18, { type: 'square', vol: .07 }); tone(180, .22, { type: 'square', delay: .14, vol: .07 }); },
-    note(i)   { const s = [523, 587, 659, 784, 880, 1046]; tone(s[(i || 0) % s.length], .22, { type: 'triangle', vol: .25 }); }
+    note(i)   { const s = [523, 587, 659, 784, 880, 1046]; tone(s[(i || 0) % s.length], .22, { type: 'triangle', vol: .25 }); },
+    /* soft interface sounds (used by sfx.js) */
+    tap()     { tone(880, .045, { type: 'sine', slide: 1320, vol: .07 }); },
+    soft()    { tone(620, .04, { type: 'sine', slide: 760, vol: .05 }); },
+    swish()   { noise(.12, { freq: 2600, vol: .07 }); tone(700, .09, { type: 'sine', slide: 1050, vol: .05 }); },
+    toggleOn()  { tone(660, .06, { type: 'sine', vol: .08 }); tone(990, .08, { type: 'sine', delay: .05, vol: .08 }); },
+    toggleOff() { tone(880, .06, { type: 'sine', vol: .07 }); tone(587, .09, { type: 'sine', delay: .05, vol: .07 }); },
+    sheetUp()   { tone(392, .14, { type: 'sine', slide: 784, vol: .07 }); noise(.1, { freq: 1600, vol: .04 }); },
+    sheetDown() { tone(700, .12, { type: 'sine', slide: 350, vol: .06 }); },
+    scratch() { noise(.05, { freq: 3500 + Math.random() * 1500, vol: .09 }); },
+    notify()  { tone(1175, .09, { vol: .08 }); tone(1568, .14, { delay: .07, vol: .07 }); },
+    check()   { tone(784, .07, { type: 'triangle', vol: .14 }); tone(1175, .12, { type: 'triangle', delay: .06, vol: .14 }); },
+    bell()    { [1568, 2093].forEach((f, i) => tone(f, .5, { delay: i * .03, vol: .07 })); tone(3136, .3, { delay: .02, vol: .03 }); },
+    jingle()  { [0, .07, .14, .3, .37, .44].forEach((d, i) => { tone(i % 3 === 2 ? 2349 : 2093, .25, { delay: d, vol: .06 }); noise(.04, { freq: 7000, delay: d, vol: .05 }); }); [659, 659, 659, 0, 659, 659, 659].forEach((f, i) => f && tone(f, .18, { type: 'triangle', delay: .55 + i * .13, vol: .14 })); }
   };
 
   /* ---------------- room music: a tiny looping chiptune ---------------- */

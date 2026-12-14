@@ -46,7 +46,7 @@
     async init() {
       if (!sb) return null;
       try { const { data } = await sb.auth.getSession(); user = data.session ? data.session.user : null; } catch (e) { user = null; }
-      sb.auth.onAuthStateChange((_e, s) => { const was = user; user = s ? s.user : null; renderAccount(); if (!was && user && M.PWA) M.PWA.syncPush(); });
+      sb.auth.onAuthStateChange((_e, s) => { const was = user; user = s ? s.user : null; renderAccount(); if (!was && user && M.PWA) M.PWA.syncPush(); if (M.Support && !!was !== !!user) M.Support.refresh(); });
       renderAccount();
       if (user) { try { if (!(await pullAdminEdits())) C.push(); } catch (e) { /* offline */ } }
       return user;
@@ -105,6 +105,12 @@
     }));
   }
 
+  /* Seasonal event (Christmas etc.), set in the admin console */
+  async function loadSeason() {
+    if (!sb) return;
+    try { const { data, error } = await sb.from('momentum_settings').select('*').eq('id', 1).maybeSingle(); if (!error && M.Season) M.Season.set(data); } catch (e) { /* offline: keep the cached setting */ }
+  }
+
   /* Announcements sent from the admin console: a banner on Today, dismissible. */
   let notes = [];
   async function loadAnnouncements() {
@@ -130,6 +136,8 @@
   }
   C.loadAnnouncements = loadAnnouncements;
   setTimeout(loadAnnouncements, 600);
+  setTimeout(loadSeason, 300);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadSeason(); });
   M.bus.on('plan', renderAnnouncements);
 
   M.bus.on('store', () => C.schedule());

@@ -96,12 +96,13 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await adm.waitForSelector('.modal-bg', { state: 'detached' });
     d = await db(adm); row = d.tables.momentum_users[0];
     ok('Admin edits are saved with a new revision', row.points === 1360 && row.plan === 'plus' && row.admin_rev === 3 && row.data.tasks.find(t => t.id === 't-read').title === 'Read 5 pages', `${row.points} ${row.plan} rev ${row.admin_rev}`);
-    ok('Every admin change is in the admin log', d.tables.momentum_admin_log.map(a => a.action).join(',') === 'points,plan,task.edit', d.tables.momentum_admin_log.map(a => a.action).join(','));
+    ok('Every admin change is in the admin log', d.tables.momentum_admin_log.filter(a => a.action !== 'admin.login').map(a => a.action).join(',') === 'points,plan,task.edit', d.tables.momentum_admin_log.map(a => a.action).join(','));
+    ok('Admin logins are logged', d.tables.momentum_admin_log.some(a => a.action === 'admin.login' && a.admin_email === 'admin@test.dev'));
     await adm.fill('#cmd', 'points nobody 5'); await adm.press('#cmd', 'Enter');
     ok('Terminal reports unknown users', /no user matches "nobody"/.test(await adm.textContent('#term-out')));
     await adm.fill('#cmd', 'help'); await adm.press('#cmd', 'Enter');
     ok('Terminal help lists commands', /points <email>/.test(await adm.textContent('#term-out')));
-    for (const v of ['insights', 'news', 'activity', 'rewards', 'medicines', 'audit', 'setup']) { await adm.click(`a.nav[href="#/${v}"]`); await adm.waitForSelector('.crumbs:has-text("~/' + v + '")'); }
+    for (const v of ['insights', 'support', 'news', 'activity', 'rewards', 'medicines', 'audit', 'team', 'settings', 'setup']) { await adm.click(`a.nav[href="#/${v}"]`); await adm.waitForSelector('.crumbs:has-text("~/' + v + '")'); }
     ok('Every admin page opens', true);
     await adm.click('a.nav[href="#/audit"]'); await adm.waitForSelector('.crumbs:has-text("~/audit")');
     ok('Admin log page shows changes', /task\.edit/.test(await adm.textContent('.main')));
@@ -181,6 +182,70 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await app.click('.task[data-id="t-water"] .check');
     await app.waitForFunction(() => JSON.parse(localStorage.getItem('mockdb')).tables.momentum_users[0].points === 1360 + 15, null, { timeout: 8000 });
     ok('User keeps syncing after an admin change (Plus 1.5×)', true);
+
+    /* ---------- support tickets, answered live ---------- */
+    await app.goto(BASE + '/index.html#account'); await app.waitForSelector('#sup-new');
+    await app.click('#sup-new'); await app.selectOption('#sup-cat', 'points');
+    await app.fill('#sup-subj', 'Points missing'); await app.fill('#sup-msg', 'My walk points did not show up');
+    await app.click('#sup-send'); await app.waitForSelector('#support-panel:not([hidden])');
+    ok('User opens a support ticket and a chat opens', /did not show up/.test(await app.textContent('#sup-thread')));
+    d = await db(app);
+    ok('Ticket and first message are saved', d.tables.momentum_tickets.length === 1 && d.tables.momentum_tickets[0].subject === 'Points missing' && d.tables.momentum_ticket_msgs.length === 1);
+    await adm.click('a.nav[href="#/support"]'); await adm.waitForSelector('tr[data-t]');
+    ok('Admin inbox shows the ticket with a "needs reply" badge', /Points missing/.test(await adm.textContent('.main')) && (await adm.textContent('#n-support')) === '1');
+    await adm.click('tr[data-t]'); await adm.waitForSelector('#thread .msg');
+    await adm.fill('#reply-text', 'Added them back, sorry about that!'); await adm.press('#reply-text', 'Enter');
+    await app.waitForFunction(() => /Added them back/.test(document.getElementById('sup-thread').textContent), null, { timeout: 9000 });
+    ok('The reply shows up live in the user\'s chat', true);
+    await shot(app, 'app-support-chat'); await shot(adm, 'admin-support-ticket');
+    await app.fill('#sup-text', 'Thank you!'); await app.click('#sup-reply');
+    await adm.waitForFunction(() => /Thank you!/.test(document.getElementById('thread').textContent), null, { timeout: 9000 });
+    ok('The user\'s answer shows up live for the admin', true);
+    await adm.click('#sup-toggle'); await adm.waitForTimeout(300);
+    d = await db(adm);
+    ok('Solving a ticket records who solved it', d.tables.momentum_tickets[0].status === 'closed' && d.tables.momentum_tickets[0].solved_by === 'admin@test.dev' && d.tables.momentum_admin_log.some(a => a.action === 'support.solved'));
+    await app.click('#sup-back');
+
+    /* ---------- admin team: a support agent ---------- */
+    await adm.click('a.nav[href="#/team"]'); await adm.waitForSelector('#team-add');
+    await adm.fill('#team-add [name=email]', 'helper@test.dev'); await adm.fill('#team-add [name=name]', 'Asha'); await adm.selectOption('#team-add [name=role]', 'support');
+    await adm.click('#team-add button[type=submit]'); await adm.waitForSelector('tr[data-email="helper@test.dev"]');
+    d = await db(adm);
+    ok('Admin adds a support agent, and it is logged', d.tables.momentum_admins[0].role === 'support' && d.tables.momentum_admin_log.some(a => a.action === 'team.added' && a.user_email === 'helper@test.dev'));
+    const c3 = await b.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block' }); c3.setDefaultTimeout(10000);
+    const sp = await c3.newPage(); sp.on('pageerror', e => errs.push(e.message));
+    await sp.goto(BASE + '/admin/'); await sp.evaluate(x => localStorage.setItem('mockdb', x), JSON.stringify(d)); await sp.reload();
+    await sp.click('#l-switch'); await sp.fill('#l-email', 'helper@test.dev'); await sp.fill('#l-pass', 'helperpass1'); await sp.click('#l-btn');
+    await sp.waitForSelector('[data-f="all"]'); await sp.click('[data-f="all"]'); await sp.waitForSelector('tr[data-t]');
+    const navs = await sp.$$eval('.side .nav', ns => ns.filter(n => n.offsetParent).map(n => n.getAttribute('href')));
+    ok('A support agent only sees the Support inbox', navs.join() === '#/support', navs.join());
+    await sp.goto(BASE + '/admin/#/users'); await sp.waitForTimeout(300);
+    ok('A support agent can\'t open other pages', /#\/support/.test(sp.url()));
+    await sp.fill('#cmd', 'points priya 5'); await sp.press('#cmd', 'Enter');
+    ok('A support agent can\'t use admin commands', /Support agents can use/.test(await sp.textContent('#term-out')));
+    const leak = await sp.evaluate(async () => { const c = window.supabase.createClient('x', 'y', { auth: { storageKey: 'momentum.admin.auth' } }); const u = await c.from('momentum_users').select('*'); const up = await c.from('momentum_users').update({ points: 1 }).eq('email', 'priya@test.dev'); return { n: (u.data || []).length, upErr: !!up.error }; });
+    ok('A support agent can\'t read or change user data', leak.n === 0 && leak.upErr, JSON.stringify(leak));
+    await sp.waitForSelector('[data-f="all"]'); await sp.click('[data-f="all"]'); await sp.click('tr[data-t]'); await sp.waitForSelector('#thread .msg');
+    await sp.fill('#reply-text', 'Following up: all good now?'); await sp.press('#reply-text', 'Enter'); await sp.waitForTimeout(300);
+    await shot(sp, 'admin-support-agent');
+    await adm.evaluate(x => localStorage.setItem('mockdb', x), JSON.stringify(await db(sp)));
+    await c3.close();
+    await adm.click('#refresh'); await adm.waitForTimeout(300);
+    await adm.click('a.nav[href="#/support"]'); await adm.click('a.nav[href="#/team"]'); await adm.waitForSelector('tr[data-email="helper@test.dev"]');
+    const hrow = await adm.$$eval('tr[data-email="helper@test.dev"] td', tds => tds.map(t => t.textContent.trim()));
+    const arow = await adm.$$eval('tr[data-email="admin@test.dev"] td', tds => tds.map(t => t.textContent.trim()));
+    ok('Team page counts each person\'s replies, solved tickets and logins', hrow[3] === '1' && hrow[5] === '1' && arow[2] === '1' && arow[3] === '1', hrow.join('|') + ' / ' + arow.join('|'));
+    ok('Team activity shows who logged in', /helper@test\.dev logged in/.test(await adm.textContent('.feed')));
+    await shot(adm, 'admin-team');
+
+    /* ---------- Christmas, switched on from the admin ---------- */
+    await adm.click('a.nav[href="#/settings"]'); await adm.waitForSelector('#season-form');
+    await adm.check('#season-form [name=on]'); await adm.click('#season-form button[type=submit]'); await adm.waitForTimeout(300);
+    d = await db(adm);
+    ok('Admin turns on Christmas for everyone', d.tables.momentum_settings[0].season === 'christmas' && d.tables.momentum_admin_log.some(a => a.action === 'settings.season'));
+    await app.goto(BASE + '/index.html#today'); await app.reload(); await app.waitForSelector('html.xmas', { timeout: 6000 });
+    ok('The app turns festive', await app.isVisible('#xmas-card') && await app.isVisible('canvas.snow'));
+    await shot(app, 'app-christmas');
 
     /* ---------- same account on a new device ---------- */
     const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }); c2.setDefaultTimeout(10000);

@@ -229,6 +229,36 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
     await p.context().close(); await q.context().close();
   }
 
+  // ---- Christmas event (preview link), sound effects, Easter egg, support
+  {
+    const p = await open({}, '?season=christmas#today');
+    await p.waitForSelector('#xmas-card:not([hidden])');
+    ok('Christmas: the app turns festive with a Christmas card and snow', await p.evaluate(() => document.documentElement.classList.contains('xmas') && !!document.querySelector('canvas.snow')) && /Christmas/.test(await p.textContent('#xmas-card')));
+    const pts = await p.evaluate(() => Momentum.Store.state.points);
+    await p.click('#xmas-gift'); await p.waitForTimeout(200);
+    const got = await p.evaluate(() => Momentum.Store.state.points) - pts;
+    ok('Christmas: the daily gift gives 5–20 points, once a day', got >= 5 && got <= 20 && !(await p.$('#xmas-gift')), '+' + got);
+    await p.click('#xmas-dress'); await p.waitForTimeout(200);
+    const dressed = await p.evaluate(() => { const s = Momentum.Store.state; return s.avatar.hat === 'santa-hat' && s.avatar.top === 'xmas-sweater' && Object.values(s.wardrobe.equipped).includes('santa-hat'); });
+    await p.click('#xmas-undress'); await p.waitForTimeout(200);
+    const back = await p.evaluate(() => { const s = Momentum.Store.state; return s.avatar.hat !== 'santa-hat' && s.avatar.top !== 'xmas-sweater'; });
+    ok('Christmas: dress up you and MOMO, and undo it', dressed && back);
+    await p.evaluate(() => { location.hash = '#account'; }); await p.waitForTimeout(400);
+    await p.uncheck('#p-festive'); await p.waitForTimeout(200);
+    ok('Christmas: the effects can be switched off in Account', await p.evaluate(() => !document.documentElement.classList.contains('xmas') && !document.querySelector('canvas.snow')));
+    ok('Help & support shows the support email when logged out', /nshettyy21@gmail\.com/.test(await p.textContent('#support-body')));
+    const played = await p.evaluate(() => { const out = []; const orig = Momentum.Sound.play; Momentum.Sound.play = n => { out.push(n); }; document.querySelector('.tab[data-view="tasks"]').click(); document.querySelector('.tab[data-view="account"]').click(); Momentum.Sound.play = orig; return out; });
+    ok('Sound effects play on taps', played.includes('swish'), played.join());
+    await p.evaluate(() => { location.hash = '#account'; }); await p.waitForTimeout(400);
+    for (let i = 0; i < 7; i++) await p.click('#about-ver');
+    await p.waitForSelector('#sheet:not([hidden])');
+    const txt = await p.textContent('#sheet');
+    ok('Easter egg: 7 taps on the version open the story of MOMENTUM', /The story of MOMENTUM/.test(txt) && /Our vision/.test(txt) && /Naamier/.test(txt));
+    await shot(p, 'easter-egg');
+    ok('No console errors (christmas, sfx, easter egg)', p.errors.length === 0, p.errors.slice(0, 3).join(' | '));
+    await p.context().close();
+  }
+
   // ---- installable app
   {
     const p = await open();

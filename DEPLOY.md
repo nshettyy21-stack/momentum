@@ -26,8 +26,18 @@ The free plan pauses a project after about a week with no requests. Two things n
 - `.github/workflows/keep-alive.yml`, a tiny read every 2 days using the public key. GitHub turns scheduled workflows off after 60 days without a commit; re-enable it under the repo's **Actions** tab if that happens.
 If it ever pauses anyway: supabase.com → your project → **Restore project**.
 
+## Support chat, admin team and Christmas (run the SQL again)
+Admin console → **Setup** → copy the One-time SQL → Supabase → SQL Editor → **Run**. It is safe to run again. It adds:
+- the support ticket tables
+- the admin team table with roles; whoever is admin today stays the owner
+- the settings table that switches Christmas on
+
+Then:
+- **Admin team:** add helpers there. They sign up on the console with that email.
+- **Settings:** turn on Christmas.
+
 ## Privacy and consent
-The app has a plain-language **Privacy and terms** page (Account → Privacy and terms, or `#privacy`). Sign-up asks people to agree to it. It covers what is stored, why, who can see it (including the support team), and how to delete everything. It was written with India's DPDP Act 2023 in mind but is not legal advice; have it checked before a real launch, and add a support email.
+The app has a plain-language **Privacy and terms** page (Account → Privacy and terms, or `#privacy`). Sign-up asks people to agree to it. It covers what is stored, why, who can see it (including the support team), and how to delete everything. It was written with India's DPDP Act 2023 in mind but is not legal advice; have it checked before a real launch, The support email (nshettyy21@gmail.com) is on the page.
 
 ## Your own web address (optional, about ₹500–1,000 a year)
 1. Buy a domain (for example from GoDaddy, Hostinger, Namecheap or Cloudflare), e.g. `momentumapp.in`.
