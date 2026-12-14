@@ -98,6 +98,7 @@
     const name = who === 'avatar' ? AV_BY[id].name : M.Wardrobe.byId[id].name;
     M.Store.update(s => { const list = who === 'avatar' ? s.closet.owned : s.wardrobe.owned; if (!list.includes(id)) list.push(id); });
     M.Store.addPoints(-l.price, `Wardrobe: ${name}${who === 'momo' ? ' for MOMO' : ''}`, 'spend');
+    if (M.Ledger) M.Ledger.spend(l.price, `Wardrobe: ${name}`);
     return true;
   }
 

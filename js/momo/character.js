@@ -431,7 +431,7 @@
       at(r.armR, 'transform', `rotate(${p.armR.toFixed(2)}) scale(1,${p.lenR.toFixed(3)})`);
       at(r.legL, 'transform', `rotate(${p.legL.toFixed(2)})`);
       at(r.legR, 'transform', `rotate(${p.legR.toFixed(2)})`);
-      at(r.shadow, 'rx', (60 * p.shadow).toFixed(1));
+      at(r.shadow, 'rx', Math.max(0, 60 * p.shadow).toFixed(1));
       at(r.sproutRot, 'transform', `rotate(${f.sproutRot.toFixed(2)})`);
       const s = M.util.clamp(this.spring.s, -0.35, 0.35);
       at(r.squash, 'transform', `translate(100,205) scale(${(1 - s * 0.7).toFixed(3)},${(1 + s).toFixed(3)}) translate(-100,-205)`);
@@ -441,8 +441,8 @@
 
       // eyes
       const special = Math.max(f.happyEye, f.spiralEye, f.heartEye, f.starEye);
-      const ry = 21 * Math.max(0.05, f.open) * f.wide;
-      const rx = 18 * (1 + (f.wide - 1) * 0.55);
+      const ry = Math.max(0.5, 21 * Math.max(0.05, f.open) * f.wide);
+      const rx = Math.max(0.5, 18 * (1 + (f.wide - 1) * 0.55));
       const lidTop = Math.max(f.lidTop, this.blink * (special > 0.5 ? 0 : 1));
       ['L', 'R'].forEach((side, i) => {
         const sign = i === 0 ? 1 : -1;
@@ -466,7 +466,7 @@
         at(r['brow' + side], 'd', `M-11,0 Q0,${(-7 * f.browCurve).toFixed(2)} 11,0`);
         at(r['brow' + side], 'opacity', f.browOp.toFixed(2));
         at(r['blush' + side], 'opacity', M.util.clamp(f.blush, 0, 1).toFixed(3));
-        at(r['puff' + side], 'r', (15 * f.puff).toFixed(2));
+        at(r['puff' + side], 'r', Math.max(0, 15 * f.puff).toFixed(2));
       });
       at(r.blushLines, 'opacity', f.blushLines.toFixed(2));
 
@@ -481,8 +481,8 @@
       const d = `M${Lx.toFixed(1)},${Ly.toFixed(1)} Q${tcx.toFixed(1)},${tcy.toFixed(1)} ${Rx.toFixed(1)},${Ry.toFixed(1)} Q${bcx.toFixed(1)},${bcy.toFixed(1)} ${Lx.toFixed(1)},${Ly.toFixed(1)} Z`;
       at(r.mouth, 'd', d); at(r.mclip, 'd', d);
       at(r.tongue, 'cy', (y + c * 6 + open * 17).toFixed(1));
-      at(r.tongue, 'rx', (w * 0.55).toFixed(1));
-      at(r.tongue, 'ry', (2 + 7 * open).toFixed(1));
+      at(r.tongue, 'rx', Math.max(0, w * 0.55).toFixed(1));
+      at(r.tongue, 'ry', Math.max(0, 2 + 7 * open).toFixed(1));
       at(r.tongue, 'opacity', (open > 0.15 ? f.tongue : 0).toFixed(2));
       at(r.teeth, 'x', (100 - w).toFixed(1)); at(r.teeth, 'width', (2 * w).toFixed(1));
       at(r.teeth, 'y', (Math.min(Ly, Ry) - 2).toFixed(1));

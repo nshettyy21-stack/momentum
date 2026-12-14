@@ -88,6 +88,7 @@
     const w = adherence(7);
     box.innerHTML = `<div class="cg-who"><div><b></b><div class="muted small">+91 ${U.esc(cg.phone.slice(-10, -5))} ${U.esc(cg.phone.slice(-5))}</div></div><span class="chip-soft">Connected</span></div>
       <div class="cg-stat"><span class="tnum">${w.pct == null ? '–' : w.pct + '%'}</span><span class="muted small">doses taken in the last 7 days (${w.taken}/${w.sched})</span></div>
+      <div class="cg-confirm"><p class="small muted">Doses they confirm earn full points.</p><button class="btn btn-primary btn-sm" type="button" id="cg-link">💊 Send them a confirm link</button></div>
       <label class="pref"><span>Alert them when I mark a dose as missed</span><input type="checkbox" class="switch" id="cg-alerts" ${cg.alerts ? 'checked' : ''}></label>
       <label class="pref"><span>When to alert<small>Fewer alerts feel less like being watched</small></span><select id="cg-after"><option value="1">After 1 missed dose</option><option value="2">After 2 in a row</option><option value="3">After 3 in a row</option></select></label>
       <div class="row"><button class="btn btn-ghost btn-sm" type="button" id="cg-preview">Preview what they see</button><button class="btn btn-danger-ghost btn-sm" type="button" id="cg-remove">Remove caregiver</button></div>`;
@@ -96,6 +97,7 @@
     $('cg-after').value = String(cg.alertAfter || 2);
     $('cg-after').addEventListener('change', e => M.Store.update(s => { s.caregiver.alertAfter = +e.target.value; }));
     $('cg-preview').addEventListener('click', () => M.Care.preview());
+    $('cg-link').addEventListener('click', () => M.Ledger.shareCareLink());
     $('cg-remove').addEventListener('click', () => { M.Store.update(s => { s.caregiver = { name: '', phone: '', alerts: true, alertAfter: 2, consent: false }; }); renderCaregiver(); });
   }
 
@@ -155,6 +157,11 @@
       M.bus.on('store', () => { $('btn-clear-sample').hidden = !S().sample; });
       $('btn-clear-sample').hidden = !S().sample;
     },
-    onShow() { renderCaregiver(); if (avPrev) avPrev.pose('wave', 1500); }
+    onShow() {
+      renderCaregiver(); if (avPrev) avPrev.pose('wave', 1500);
+      const s = M.Store.state, n = document.getElementById('profile-name'), pl = document.getElementById('profile-plan');
+      if (n) n.textContent = (s.avatar && s.avatar.name) || 'Hello there';
+      if (pl) pl.textContent = `${M.Economy.plan.name} plan · ${s.points.toLocaleString('en-IN')} points`;
+    }
   };
 })(window.Momentum = window.Momentum || {});

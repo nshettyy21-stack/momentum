@@ -46,9 +46,9 @@
     async init() {
       if (!sb) return null;
       try { const { data } = await sb.auth.getSession(); user = data.session ? data.session.user : null; } catch (e) { user = null; }
-      sb.auth.onAuthStateChange((_e, s) => { const was = user; user = s ? s.user : null; renderAccount(); if (!was && user && M.PWA) M.PWA.syncPush(); if (M.Support && !!was !== !!user) M.Support.refresh(); });
+      sb.auth.onAuthStateChange((_e, s) => { const was = user; user = s ? s.user : null; renderAccount(); if (!was && user && M.PWA) M.PWA.syncPush(); if (M.Support && !!was !== !!user) M.Support.refresh(); if (!was && user && M.Ledger) setTimeout(() => M.Ledger.flush().then(() => M.Ledger.sync()), 800); });
       renderAccount();
-      if (user) { try { if (!(await pullAdminEdits())) C.push(); } catch (e) { /* offline */ } }
+      if (user) { try { if (!(await pullAdminEdits())) { await C.pushNow(); if (M.Ledger) { await M.Ledger.flush(); await M.Ledger.sync(); } } } catch (e) { /* offline */ } }
       return user;
     },
     async signUp(email, password, name) {
@@ -77,10 +77,24 @@
         if (error) console.warn('MOMENTUM sync:', error.message);
       } catch (e) { /* offline: the next change retries */ } finally { busy = false; }
     },
+    /** Save now and wait for it (verified points need the latest tasks and medicines on the server). */
+    async pushNow() {
+      if (!sb || !user) return;
+      for (let i = 0; busy && i < 50; i++) await new Promise(r => setTimeout(r, 100));
+      clearTimeout(timer); busy = true;
+      try { if (await pullAdminEdits()) return; await sb.from(TABLE).upsert(row()); } catch (e) { /* offline */ } finally { busy = false; }
+    },
     schedule() { if (!sb || !user) return; clearTimeout(timer); timer = setTimeout(C.push, 1500); },
     async logOut() { if (sb) { try { await C.push(); await sb.auth.signOut(); } catch (e) { /* ignore */ } } user = null; renderAccount(); },
     async deleteMine() {
-      if (sb && user) { try { await sb.from('momentum_push_subs').delete().eq('user_id', user.id); } catch (e) { /* ignore */ } try { await sb.from(TABLE).delete().eq('id', user.id); } catch (e) { /* ignore */ } }
+      if (sb && user) {
+        try { // proof photos and the points record (records of paid rewards stay, see Privacy)
+          const { data } = await sb.from('momentum_points').select('proof').eq('user_id', user.id);
+          const paths = (data || []).map(r => r.proof).filter(Boolean);
+          if (paths.length) await sb.storage.from('momentum-proof').remove(paths);
+          await sb.rpc('momentum_forget_me');
+        } catch (e) { /* ignore */ }
+        try { await sb.from('momentum_push_subs').delete().eq('user_id', user.id); } catch (e) { /* ignore */ } try { await sb.from(TABLE).delete().eq('id', user.id); } catch (e) { /* ignore */ } }
       if (sb) { try { await sb.auth.signOut(); } catch (e) { /* ignore */ } }
       user = null;
     },
@@ -91,12 +105,12 @@
     const el = document.getElementById('acct-body'); if (!el) return;
     if (!sb) { el.innerHTML = '<p class="muted">Accounts need the online app. Your data is saved on this device.</p>'; return; }
     if (!user) {
-      el.innerHTML = '<p class="muted">Not signed in. Your data is only on this device.</p><button class="btn btn-primary" type="button" id="acct-login">Sign up or log in</button><p class="small"><a href="#privacy" data-privacy>Privacy and terms</a></p>';
+      el.innerHTML = '<p class="muted">Not signed in. Your data is only on this device.</p><button class="btn btn-primary" type="button" id="acct-login">Sign up or log in</button>';
       el.querySelector('#acct-login').addEventListener('click', () => M.Onboarding.openAccount());
       return;
     }
     el.innerHTML = `<p><b></b><br><span class="muted small">Signed in. Your progress is backed up and syncs across devices.</span></p>
-      <div class="row"><button class="btn btn-ghost" type="button" id="acct-out">Log out</button><button class="btn btn-danger-ghost" type="button" id="acct-del">Delete my account data</button></div><p class="small"><a href="#privacy" data-privacy>Privacy and terms</a></p>`;
+      <div class="row"><button class="btn btn-ghost" type="button" id="acct-out">Log out</button><button class="btn btn-danger-ghost" type="button" id="acct-del">Delete my account data</button></div>`;
     el.querySelector('b').textContent = user.email;
     el.querySelector('#acct-out').addEventListener('click', async () => { await C.logOut(); M.Store.reset(); location.hash = '#today'; location.reload(); });
     el.querySelector('#acct-del').addEventListener('click', () => M.UI.sheet('Delete your account data?', {
@@ -108,7 +122,7 @@
   /* Seasonal event (Christmas etc.), set in the admin console */
   async function loadSeason() {
     if (!sb) return;
-    try { const { data, error } = await sb.from('momentum_settings').select('*').eq('id', 1).maybeSingle(); if (!error && M.Season) M.Season.set(data); } catch (e) { /* offline: keep the cached setting */ }
+    try { const { data, error } = await sb.from('momentum_settings').select('*').eq('id', 1).maybeSingle(); if (!error && M.Season) M.Season.set(data); if (!error && data && data.payout_pct && M.Economy) { M.Economy.payoutPct = data.payout_pct; M.bus.emit('plan'); } } catch (e) { /* offline: keep the cached setting */ }
   }
 
   /* Announcements sent from the admin console: a banner on Today, dismissible. */

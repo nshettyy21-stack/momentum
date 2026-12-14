@@ -646,3 +646,53 @@ body.sup-open .tabs { display: none; }
 @keyframes confetti-fall { to { transform: translate3d(var(--dx), 105vh, 0) rotate(var(--r)); } }
 @media (prefers-reduced-motion: reduce) { .about-momo { animation: none; } }
 @media (min-width: 760px) { .sup-panel { box-shadow: 0 0 0 100vmax rgba(15, 25, 10, .28), 0 20px 60px rgba(0,0,0,.25); } :root.glass .sup-panel { background: color-mix(in srgb, var(--bg) 94%, transparent); } }
+/* verified points: quick photo checks, caregiver page */
+.verify-card h2 { margin: 0 0 8px; font-size: 1.05rem; }
+.verify-list, .care-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.verify-list li, .care-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.verify-list li > span, .care-list li > span { display: grid; gap: 2px; min-width: 0; }
+.cg-confirm { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 10px 0; }
+body.care-mode > *:not(#care-page):not(script) { display: none !important; }
+.care-page { min-height: 100vh; display: grid; place-items: start center; padding: 48px 20px; background: var(--bg); }
+.care-box { width: 100%; max-width: 520px; background: var(--card); border-radius: 24px; padding: 28px 22px; box-shadow: var(--shadow, 0 10px 30px rgba(0,0,0,.08)); display: grid; gap: 14px; }
+.care-box h1 { font-size: 1.4rem; margin: 0; }
+.care-logo { font-size: 2.2rem; }
+
+/* ---------- calmer layout: more breathing space ---------- */
+.card { padding: 22px; }
+.card > h2 { margin-bottom: 14px; }
+.col { gap: 20px; }
+.manage-grid { gap: 24px; }
+.pref { padding: 14px 0; }
+.row-item { padding-top: 14px; padding-bottom: 14px; }
+.view > h1 { margin-bottom: 18px; }
+
+/* ---------- Account: a simple front page, settings behind the gear ---------- */
+.acc-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.acc-top h1 { margin: 0; }
+.gear-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); color: var(--ink); font-weight: 700; text-decoration: none; }
+.gear-btn svg { width: 22px; height: 22px; transition: transform .5s cubic-bezier(.2,.9,.25,1.08); }
+.gear-btn:hover svg, .gear-btn:focus-visible svg { transform: rotate(90deg); }
+.acc-simple { display: grid; gap: 20px; max-width: 620px; margin: 0 auto; }
+.profile-card .avatar-mini { gap: 20px; }
+.profile-text { display: grid; gap: 6px; justify-items: start; }
+.profile-text b { font-size: 1.35rem; }
+.acc-links { display: grid; gap: 12px; }
+.acc-link { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.acc-link > span:nth-child(2) { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.acc-ic { font-size: 1.5rem; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); flex: none; }
+.settings-panel { position: fixed; inset: 0; z-index: 65; overflow-y: auto; background: var(--bg); padding: env(safe-area-inset-top, 0px) 0 calc(40px + env(safe-area-inset-bottom, 0px)); animation: set-in .32s cubic-bezier(.2,.9,.25,1); }
+@keyframes set-in { from { opacity: 0; transform: translate3d(28px, 0, 0); } to { opacity: 1; transform: none; } }
+:root.reduce-motion .settings-panel { animation: none; }
+.set-head { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 14px 16px; background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.set-head h1 { margin: 0; font-size: 1.25rem; }
+.set-head .btn { justify-self: start; }
+.set-body { max-width: 620px; margin: 0 auto; padding: 8px 16px 0; display: grid; gap: 22px; }
+.set-group { background: var(--surface); border-radius: 22px; padding: 20px 22px; box-shadow: var(--shadow); }
+.set-group > h2, .set-group .card-head h2 { font-size: 1.05rem; margin: 0 0 6px; }
+.set-group .pref:first-of-type { border-top: 0; }
+body.settings-open .tabs, body.settings-open .tab-lens { display: none; }
+body.settings-open { overflow: hidden; }
+:root.glass .set-group { background: color-mix(in srgb, var(--surface) 78%, transparent); -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%); }
+/* reduced motion: values change instantly (rings, bars, progress) */
+:root.reduce-motion *:not(.momo-svg *):not(.room *) { transition-duration: 0s !important; }

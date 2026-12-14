@@ -43,6 +43,14 @@
   }
 
   function show(view) {
+    // #settings is the Account page with the settings panel open (Back closes it)
+    const settings = view === 'settings', panel = $('settings-panel');
+    if (settings) view = 'account';
+    if (panel) {
+      const was = !panel.hidden;
+      panel.hidden = !settings; document.body.classList.toggle('settings-open', settings);
+      if (settings && !was) { panel.scrollTop = 0; M.Account.onShow(); }
+    }
     if (VIEWS.indexOf(view) < 0) view = 'today';
     if (view === current) return;
     current = view;
@@ -68,6 +76,9 @@
 
   function boot() {
     applyTheme(); glassLight();
+    // a caregiver opening a confirm link sees only that page
+    const care = /^#care=([\w-]+)/.exec(location.hash);
+    if (care) { M.Ledger.careView(care[1]); return; }
     M.Today.init();
     M.Manage.init();
     M.Rewards.init();
@@ -78,6 +89,7 @@
     M.Motion.init();
     M.Season.init();
     M.Sfx.init();
+    M.Ledger.init();
     M.Support.init();
     M.About.init();
     M.Study.init();
@@ -98,6 +110,7 @@
     renderHeader(false);
 
     window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('settings-open') && $('sheet').hidden) location.hash = '#account'; });
     show((location.hash || '#today').slice(1));
     M.I18n.init();
     M.Onboarding.init();

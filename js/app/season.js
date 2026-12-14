@@ -50,12 +50,20 @@
   }
 
   /* ---------- daily gift ---------- */
+  let busy = false;
   function giftToday() { return (S().settings.xmasGifts || {})[U().today()]; }
-  function openGift() {
+  async function openGift() {
+    if (giftToday() != null || busy) return;
+    let pts = GIFTS[Math.floor(Math.random() * GIFTS.length)], server = false;
+    if (M.Ledger && M.Ledger.on) {
+      busy = true; const r = await M.Ledger.earnNow('gift', 'xmas'); busy = false;
+      if (r && r.ok === false) { M.UI.toast(r.reason || 'No gift right now.'); return; }
+      if (r && r.ok) { pts = r.pts; server = true; }
+    }
     if (giftToday() != null) return;
-    const pts = GIFTS[Math.floor(Math.random() * GIFTS.length)];
     M.Store.update(s => { s.settings.xmasGifts = Object.assign({}, s.settings.xmasGifts, { [U().today()]: pts }); });
     M.Store.addPoints(pts, 'Christmas gift', 'earn');
+    if (M.Ledger && M.Ledger.on) { if (server) M.Ledger.sync(); else M.Ledger.earn('gift', 'xmas', pts); }
     if (M.Sound) M.Sound.play('yay');
     if (M.Today.brain) M.Today.brain.emote('celebrating', { line: `A gift! +${pts} points. Merry Christmas!`, duration: 2800 });
     const b = $('xmas-gift'); if (b && b.animate) b.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15) rotate(-6deg)' }, { transform: 'scale(1)' }], { duration: 500 });

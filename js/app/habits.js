@@ -43,7 +43,7 @@
     if (S().points < FREEZE_PRICE) return M.UI.toast(`A freeze costs ${FREEZE_PRICE} points. You need ${FREEZE_PRICE - S().points} more.`);
     M.UI.sheet('Get a streak freeze?', {
       text: `If you miss a day, a freeze keeps your streak going. It costs ${FREEZE_PRICE} points (≈ ${E.fmtINR(E.rupees(FREEZE_PRICE))} of rewards). You can hold ${FREEZE_MAX}.`,
-      options: [{ title: `Buy for ${FREEZE_PRICE} points`, desc: 'Used automatically on a missed day.', onPick: () => { M.Store.update(s => { s.habits.freezes++; }); M.Store.addPoints(-FREEZE_PRICE, 'Streak freeze', 'spend'); M.UI.toast('Streak freeze ready ❄️'); render(); } }, { title: 'Not now', onPick: () => {} }]
+      options: [{ title: `Buy for ${FREEZE_PRICE} points`, desc: 'Used automatically on a missed day.', onPick: () => { M.Store.update(s => { s.habits.freezes++; }); M.Store.addPoints(-FREEZE_PRICE, 'Streak freeze', 'spend'); if (M.Ledger) M.Ledger.spend(FREEZE_PRICE, 'Streak freeze'); M.UI.toast('Streak freeze ready ❄️'); render(); } }, { title: 'Not now', onPick: () => {} }]
     });
   }
 
@@ -57,11 +57,23 @@
   const PRIZES = [[5, 30], [10, 30], [15, 20], [20, 12], [30, 6], [50, 2]];
   function drawPrize() { let r = Math.random() * 100; for (const [p, w] of PRIZES) { if ((r -= w) < 0) return p; } return 5; }
   function card() { return M.Store.day().scratch || null; }
-  function openScratch() {
+  async function openScratch() {
     const g = goal();
     if (!g.met) return;
     let c = card();
-    if (!c) { M.Store.update(() => { M.Store.day().scratch = { pts: drawPrize(), done: false }; }); c = card(); }
+    if (!c) {
+      // with an account the server draws the prize (and checks the goal was really met)
+      let pts = drawPrize(), server = false;
+      if (M.Ledger && M.Ledger.on) {
+        const r = await M.Ledger.earnNow('scratch', 'card');
+        if (r && r.ok === false) { M.UI.toast(r.reason || 'Not yet!'); return; }
+        if (r && r.ok) { pts = r.pts; server = true; }
+      }
+      if (card()) return;
+      M.Store.update(() => { M.Store.day().scratch = { pts, done: false, server, credited: server }; }); c = card();
+      // the server has already counted it: credit it now so the balance never shows it twice
+      if (server) { M.Store.addPoints(pts, 'Scratch card', 'earn'); M.Ledger.sync(); }
+    }
     if (c.done) return M.UI.toast(`Today's card: +${c.pts} points. A new one tomorrow!`);
     const bg = U.el('div', { class: 'scratch-bg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'scratch-h' });
     bg.innerHTML = `<div class="scratch-box"><h2 id="scratch-h">Daily goal done!</h2><p class="muted">Scratch your card</p>
@@ -80,7 +92,10 @@
       if (revealed) return; revealed = true;
       cv.style.transition = 'opacity .4s'; cv.style.opacity = '0';
       M.Store.update(() => { M.Store.day().scratch.done = true; });
-      M.Store.addPoints(c.pts, 'Scratch card', 'earn');
+      if (!c.credited) {
+        M.Store.addPoints(c.pts, 'Scratch card', 'earn');
+        if (M.Ledger && M.Ledger.on) M.Ledger.earn('scratch', 'card', c.pts);
+      }
       M.Sound.play('coin');
       if (M.Today.brain) M.Today.brain.emote('celebrating', { line: `+${c.pts}! Nice one.`, duration: 2600 });
       bg.querySelector('[data-reveal]').hidden = true; const cl = bg.querySelector('[data-close]'); cl.hidden = false; cl.focus();

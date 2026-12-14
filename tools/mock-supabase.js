@@ -42,7 +42,7 @@
 
     function from(table) {
       const q = { table, op: 'select', filters: [], row: null, order: null, lim: null, single: false, maybe: false, cols: '*' };
-      const ADMIN_TABLES = ['momentum_admin_log', 'momentum_admin_notes', 'momentum_announcements', 'momentum_settings', 'momentum_admins'];
+      const ADMIN_TABLES = ['momentum_admin_log', 'momentum_admin_notes', 'momentum_announcements', 'momentum_settings', 'momentum_admins', 'momentum_points_rejects', 'momentum_rewards'];
       const OWNED = ['momentum_tickets', 'momentum_ticket_msgs'];
       const visible = rows => {
         const u = cur();
@@ -50,7 +50,7 @@
         if (OWNED.includes(table)) return isStaff() ? rows : u ? rows.filter(r => r.user_id === u.id) : [];
         if (!u) return [];
         if (ADMIN_TABLES.includes(table)) return isAdmin() ? rows : [];
-        if (table === 'momentum_push_subs') return isAdmin() ? rows : rows.filter(r => r.user_id === u.id);
+        if (table === 'momentum_push_subs' || table === 'momentum_points') return isAdmin() ? rows : rows.filter(r => r.user_id === u.id);
         return isAdmin() ? rows : rows.filter(r => r.id === u.id);
       };
       const exec = () => {
@@ -95,7 +95,7 @@
           } else if (table === 'momentum_admin_log' && isStaff() && u && q.row.admin_email === u.email) { /* staff log their own actions */
           } else if (!isAdmin()) return fail('permission denied');
           const now = new Date().toISOString();
-          const r = Object.assign({ id: rows.reduce((m, x) => Math.max(m, +x.id || 0), 0) + 1, at: now }, table === 'momentum_tickets' ? { created_at: now, updated_at: now, status: 'open' } : {}, q.row);
+          const r = Object.assign({ id: rows.reduce((m, x) => Math.max(m, +x.id || 0), 0) + 1, at: now }, table === 'momentum_tickets' ? { created_at: now, updated_at: now, status: 'open' } : table === 'momentum_points' ? { status: 'ok', meta: {} } : {}, q.row);
           rows.push(r); save(d); return ok(q.single ? JSON.parse(JSON.stringify(r)) : null);
         }
         if (q.op === 'delete') {
@@ -138,9 +138,133 @@
         }
         const before = t.length; d.tables.momentum_users = t.filter(x => !/^7e57a001-/.test(x.id)); save(d); return ok(before - d.tables.momentum_users.length);
       }
+      if (name === 'momentum_forget_me') { const u = cur(); if (u) { ['momentum_points', 'momentum_points_rejects', 'momentum_timers', 'momentum_care_links'].forEach(t => { d.tables[t] = (d.tables[t] || []).filter(r => r.user_id !== u.id || (t === 'momentum_points' && r.kind === 'redeem')); }); save(d); } return ok(null); }
+      if (/^momentum_(balance|earn|prove|undo|timer_start|spend|redeem|care_link|care_view|care_confirm)$/.test(name)) {
+        if (!d.rev) return fail('Could not find the function public.' + name + ' in the schema cache');
+        return ok(points(d, name, args || {}));
+      }
       return fail('no such function');
     }
-    return { auth, from, rpc };
+
+    /* ---- verified points: mirrors the SQL functions in the admin console's Setup SQL ---- */
+    const REWARDS = { cash25: [250, 25, 1], cash50: [480, 50, 1], cash100: [940, 100, 1], cafe: [150, 100, 0], bowl: [200, 75, 0], thali: [170, 60, 0], dine: [400, 150, 1], grocery: [180, 50, 0], gym: [250, 150, 0], movie: [300, 100, 1] };
+    const pad = n => String(n).padStart(2, '0'), dk = dt => dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate());
+    function points(d, name, a) {
+      const T = n => d.tables[n] || (d.tables[n] = []);
+      const P = T('momentum_points'), today = dk(new Date()), yest = dk(new Date(Date.now() - 864e5)), tomorrow = dk(new Date(Date.now() + 864e5));
+      const st = T('momentum_settings').find(r => r.id === 1) || {};
+      const proofOk = (uid, path) => !!path && path.startsWith(uid + '/') && !!(d.storage || {})[path];
+      const bal = uid => {
+        const mine = P.filter(r => r.user_id === uid), urow = T('momentum_users').find(r => r.id === uid) || {};
+        const pct = st.payout_pct == null ? 50 : st.payout_pct, month = today.slice(0, 7);
+        return {
+          balance: mine.filter(r => r.status === 'ok').reduce((x, r) => x + r.pts, 0),
+          lifetime: mine.filter(r => r.status === 'ok' && r.pts > 0 && r.kind !== 'opening').reduce((x, r) => x + r.pts, 0),
+          claimed_inr: mine.filter(r => r.status === 'ok' && r.kind === 'redeem' && r.at.slice(0, 7) === month).reduce((x, r) => x + r.value_inr, 0),
+          cap_inr: Math.floor((urow.plan === 'plus' ? 399 : 299) * pct / 100),
+          held: mine.filter(r => r.status === 'held' && Date.now() - new Date(r.at) < 48 * 3600e3).map(r => ({ ref: r.ref, label: r.label, pts: r.pts, day: r.day })),
+          proofless: mine.filter(r => r.status === 'ok' && r.kind === 'dose' && !r.verified && r.day >= yest).map(r => ({ ref: r.ref, label: r.label, more: r.meta.full - r.pts }))
+        };
+      };
+      const u = cur(); const uid = u && u.id;
+      const fin = v => { save(d); return v; };
+      const reject = (kind, item, reason) => { T('momentum_points_rejects').push({ id: T('momentum_points_rejects').length + 1, user_id: uid, at: new Date().toISOString(), kind, item, reason }); return fin({ ok: false, reason }); };
+      const add = row => { P.push(Object.assign({ id: P.length + 1, user_id: uid, at: new Date().toISOString(), day: today, label: '', status: 'ok', proof: null, verified: null, value_inr: null, meta: {} }, row)); };
+      const live = ref => P.find(r => r.user_id === uid && r.ref === ref && r.status !== 'void');
+      if (name === 'momentum_care_view' || name === 'momentum_care_confirm') {
+        const link = T('momentum_care_links').find(l => l.token === a.p_token); if (!link) return name === 'momentum_care_view' ? null : false;
+        if (name === 'momentum_care_view') { const urow = T('momentum_users').find(r => r.id === link.user_id) || {}; return { name: urow.name || 'Your person', doses: P.filter(r => r.user_id === link.user_id && r.kind === 'dose' && r.status === 'ok' && r.day >= yest).map(r => ({ ref: r.ref, label: r.label, day: r.day, at: r.at, confirmed: !!r.verified })) }; }
+        const r = P.find(x => x.user_id === link.user_id && x.ref === a.p_ref && x.kind === 'dose' && x.status === 'ok' && !x.verified);
+        if (!r) return false; r.verified = 'caregiver'; r.pts = r.meta.full || r.pts; return fin(true);
+      }
+      if (!uid) return { ok: false, reason: 'Log in to earn verified points.' };
+      if (name === 'momentum_balance') return bal(uid);
+      if (name === 'momentum_care_link') { let l = T('momentum_care_links').find(x => x.user_id === uid); if (!l) { l = { token: Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2), user_id: uid }; T('momentum_care_links').push(l); } return fin(l.token); }
+      if (name === 'momentum_timer_start') { const k = a.p_task + '|' + a.p_day; const tm = T('momentum_timers'); let t = tm.find(x => x.user_id === uid && x.k === k); if (!t) { t = { user_id: uid, k, started_at: new Date(Date.now() - (d.timerHeadStart || 0)).toISOString() }; tm.push(t); } return fin(t.started_at); }
+      if (name === 'momentum_undo') { P.filter(r => r.user_id === uid && r.ref === a.p_ref && r.status !== 'void' && (r.kind === 'task' || r.kind === 'dose') && r.day >= yest).forEach(r => { r.status = 'void'; }); return fin(Object.assign({ ok: true }, bal(uid))); }
+      if (name === 'momentum_prove') {
+        if (!proofOk(uid, a.p_proof)) return reject('proof', a.p_ref, 'The photo didn\'t upload.');
+        const r = P.find(x => x.user_id === uid && x.ref === a.p_ref && (x.status === 'ok' || x.status === 'held')); if (!r) return { ok: false, reason: 'Nothing to prove.' };
+        r.status = 'ok'; r.proof = a.p_proof; r.verified = 'photo'; if (r.kind === 'dose' && r.meta.full) r.pts = r.meta.full; return fin(Object.assign({ ok: true }, bal(uid)));
+      }
+      if (name === 'momentum_spend') {
+        if (!(a.p_pts > 0)) return { ok: false, reason: 'Not allowed.' };
+        if (live(a.p_ref)) return Object.assign({ ok: true, again: true }, bal(uid));
+        if (bal(uid).balance < a.p_pts) return reject('spend', a.p_ref, 'Not enough verified points.');
+        add({ kind: 'spend', ref: a.p_ref, label: a.p_label || '', pts: -a.p_pts }); return fin(Object.assign({ ok: true }, bal(uid)));
+      }
+      if (name === 'momentum_redeem') {
+        const rw = REWARDS[a.p_reward]; if (!rw) return reject('redeem', a.p_reward, 'Unknown reward.');
+        if (live(a.p_ref)) return Object.assign({ ok: true, again: true }, bal(uid));
+        const urow = T('momentum_users').find(r => r.id === uid) || {};
+        if (rw[2] && urow.plan !== 'plus') return reject('redeem', a.p_reward, 'This reward is for Plus members.');
+        const b = bal(uid);
+        if (b.balance < rw[0]) return reject('redeem', a.p_reward, 'Not enough verified points yet.');
+        if (b.claimed_inr + rw[1] > b.cap_inr) return reject('redeem', a.p_reward, 'That would go over this month\'s reward limit.');
+        add({ kind: 'redeem', ref: a.p_ref, label: a.p_reward, pts: -rw[0], value_inr: rw[1], meta: { reward: a.p_reward, upi: a.p_upi || null } }); return fin(Object.assign({ ok: true }, bal(uid)));
+      }
+      // momentum_earn
+      const kind = a.p_kind, id = a.p_id || '', day = a.p_day, ref = kind + ':' + id + ':' + day;
+      if (!day || day < yest || day > tomorrow) return reject(kind, id, 'Only today and yesterday can earn points.');
+      const dup = live(ref); if (dup) return Object.assign({ ok: true, pts: dup.pts, status: dup.status, ref, again: true }, bal(uid));
+      const urow = T('momentum_users').find(r => r.id === uid); const data = urow && urow.data;
+      if (!data) return { ok: false, reason: 'Your account has not synced yet.', retry: true };
+      const mult = urow.plan === 'plus' ? 1.5 : 1, dow = new Date(day + 'T12:00').getDay();
+      const sameDay = P.filter(r => r.user_id === uid && r.day === day && r.status !== 'void');
+      const earned = sameDay.filter(r => ['task', 'dose', 'scratch', 'gift'].includes(r.kind)).reduce((x, r) => x + r.pts, 0);
+      const onDay = t => t.repeat === 'daily' || (t.repeat === 'weekdays' && dow >= 1 && dow <= 5) || (t.repeat === 'once' && t.date === day);
+      let pts = 0, status = 'ok', verified = null, label = '', meta = {};
+      if (kind === 'task') {
+        const t = (data.tasks || []).find(x => x.id === id); if (!t) return { ok: false, reason: 'Your account has not synced yet.', retry: true };
+        if (!onDay(t)) return reject(kind, id, 'That task isn\'t on the schedule for that day.');
+        label = t.title || 'Task';
+        if (sameDay.filter(r => r.kind === 'task' && r.pts > 0).length < 8) pts = Math.round(({ l: 35, m: 20 }[t.size] || 10) * mult);
+        if ((t.timed | 0) > 0) {
+          const tm = T('momentum_timers').find(x => x.user_id === uid && x.k === id + '|' + day);
+          if (!tm || Date.now() - new Date(tm.started_at) < t.timed * 60000 - 10000) return reject(kind, id, 'Finish the timer first.');
+          verified = 'timer';
+        } else if (pts > 0 && Math.random() * 100 < (st.spot_check_pct == null ? 7 : st.spot_check_pct)) status = 'held';
+      } else if (kind === 'dose') {
+        const [mid, time] = id.split('@'), m = (data.meds || []).find(x => x.id === mid); if (!m) return { ok: false, reason: 'Your account has not synced yet.', retry: true };
+        if (m.paused) return reject(kind, id, 'That medicine is paused.');
+        if (!(m.times || []).includes(time)) return reject(kind, id, 'That isn\'t a scheduled dose time.');
+        if ((m.addedOn || '') >= day) return reject(kind, id, 'A new medicine earns points from the next day.');
+        label = `${m.name} (${time})`; meta = { full: Math.round(10 * mult) };
+        if (proofOk(uid, a.p_proof)) { pts = meta.full; verified = 'photo'; } else pts = Math.round(5 * mult);
+      } else if (kind === 'scratch') {
+        const need = Math.min(3, (data.tasks || []).filter(onDay).length);
+        if (!need || sameDay.filter(r => r.kind === 'task').length < need) return reject(kind, id, 'Finish your daily goal first.');
+        const x = Math.random() * 100; label = 'Scratch card'; pts = x < 30 ? 5 : x < 60 ? 10 : x < 80 ? 15 : x < 92 ? 20 : x < 98 ? 30 : 50;
+      } else if (kind === 'gift') {
+        if (st.season !== 'christmas' || (st.season_ends && today > st.season_ends)) return reject(kind, id, 'There is no gift today.');
+        label = 'Christmas gift'; pts = [5, 10, 10, 15, 15, 20][Math.floor(Math.random() * 6)];
+      } else return reject(kind, id, 'Unknown kind of points.');
+      pts = Math.max(0, Math.min(pts, (st.daily_max == null ? 400 : st.daily_max) - earned));
+      add({ day, kind, ref, label, pts, status, verified, proof: verified === 'photo' ? a.p_proof : null, meta });
+      return fin(Object.assign({ ok: true, pts, status, verified, ref }, bal(uid)));
+    }
+
+    /* ---- storage (private proof photos) ---- */
+    const storage = {
+      from(bucket) {
+        return {
+          async upload(path, file) {
+            const u = cur(); if (!u || !path.startsWith(u.id + '/')) return { data: null, error: { message: 'new row violates row-level security policy' } };
+            const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
+            const d = db(); d.storage = d.storage || {}; d.storage[path] = url; save(d); return { data: { path }, error: null };
+          },
+          async remove(paths) {
+            const u = cur(), d = db(); if (!u) return { data: null, error: { message: 'not signed in' } };
+            (paths || []).filter(p => p.startsWith(u.id + '/')).forEach(p => { delete (d.storage || {})[p]; }); save(d); return { data: [], error: null };
+          },
+          async createSignedUrl(path) {
+            const u = cur(), d = db(); if (!u || !(isAdmin() || path.startsWith(u.id + '/')) || !(d.storage || {})[path]) return { data: null, error: { message: 'Object not found' } };
+            return { data: { signedUrl: d.storage[path] }, error: null };
+          }
+        };
+      }
+    };
+    return { auth, from, rpc, storage };
   }
   window.supabase = { createClient };
 })();

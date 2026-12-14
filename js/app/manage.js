@@ -38,7 +38,7 @@
   function editTask(t) {
     editingTask = t.id;
     $('tf-title').value = t.title; $('tf-cat').value = t.cat; $('tf-size').value = t.size;
-    $('tf-repeat').value = t.repeat; $('tf-time').value = t.time || ''; $('tf-tiny').value = t.tiny || '';
+    $('tf-repeat').value = t.repeat; $('tf-time').value = t.time || ''; $('tf-tiny').value = t.tiny || ''; $('tf-timed').value = String(t.timed || 0);
     $('tf-submit').textContent = 'Save changes'; $('tf-cancel').hidden = false;
     $('task-form-h').textContent = 'Edit task';
     $('task-form').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -118,7 +118,7 @@
         e.preventDefault();
         const t = {
           title: $('tf-title').value.trim(), cat: $('tf-cat').value, size: $('tf-size').value,
-          repeat: $('tf-repeat').value, time: $('tf-time').value, tiny: $('tf-tiny').value.trim()
+          repeat: $('tf-repeat').value, time: $('tf-time').value, tiny: $('tf-tiny').value.trim(), timed: +$('tf-timed').value || 0
         };
         if (!t.title) return;
         if (t.repeat === 'once') t.date = U.today();

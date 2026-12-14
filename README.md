@@ -108,8 +108,36 @@ Locked items can be tried on before buying.
 
   Account → Christmas theme / Snowfall switch the effects off for one person.
 - **Sound effects:** soft synthesized sounds for taps, tabs, ticks, toggles, pop-ups, toasts, scratching and gifts (bells at Christmas). They follow the Sound switch.
+- **Simple Account page:** your profile, account, plan and help on the front; everything else behind the ⚙️ **Settings** button (or `#settings`), grouped into Reminders, MOMO, Look and sound, Caregiver and Your data.
 - **Help & support:** Account → Help & support opens a live chat ticket that the team answers from the admin console. Replies show up within seconds, with a badge and a toast. People can also email nshettyy21@gmail.com.
 - **Easter egg:** tap "MOMENTUM · version 1.0" at the bottom of Account 7 times to open the story of MOMENTUM: its goal, why it was built, the vision, and who made it.
+
+## Verified points (no loopholes)
+
+When someone is signed in, the database decides every point, not the phone (`momentum_earn` and friends in the admin Setup SQL; the app side is `js/app/ledger.js`).
+
+- **The server balance wins.** Editing points on the phone does nothing: the app always takes the database's balance. It works offline and catches up later.
+- **Tasks:** checked against the person's own schedule. Each task counts once a day, today or yesterday only, with 8 point-earning tasks a day and a daily maximum.
+  - **Timer tasks:** a task can need a timer (Tasks → Prove it with a timer). It earns points only after the server-side timer has really run.
+  - **Spot checks:** a few random tasks (7% by default) ask for a photo before the points count.
+- **Medicines:**
+  - A plain tick earns half points.
+  - A photo of the strip, or the caregiver confirming through their link, earns full points.
+  - Doses logged with 0 pills left are flagged.
+- **Scratch cards and Christmas gifts:** the server checks the daily goal and draws the prize.
+- **Rewards:** need an account and verified points, are checked against a server-side reward list, and can't be replayed. The **monthly payout cap** means rewards are worth at most 50% of the plan price (Basic ₹149, Plus ₹199), so every subscriber stays profitable even if they cheat perfectly.
+- **Admin → Points safety:**
+  - red flags (more points on the phone than verified, 5+ ticks in 2 minutes, 1–5 am ticking, same minute every day, blocked attempts, undo spam, skipped spot checks, empty-strip doses, claims in the first week, shared UPI IDs)
+  - photo proof with "remove points"
+  - payouts to send
+  - blocked attempts
+  - revenue vs rewards
+- **Admin → Settings → Points rules:** payout cap %, daily maximum, spot-check %.
+- Proof photos are private and deleted after 30 days (by the `momentum-push` function).
+
+Limits, honestly:
+- A determined person can still fake a photo or ask a friend to confirm. The payout cap is what makes that unprofitable.
+- Until real payments exist, the plan (Basic or Plus) is still chosen in the app.
 
 ## Accounts and admin
 
@@ -137,10 +165,10 @@ https://nshettyy21-stack.github.io/momentum/ (GitHub Pages). See [DEPLOY.md](DEP
 ## Tests
 
 ```bash
-node tools/e2e.js            # core app: layout, points, medicines, rewards, accessibility (58 checks)
+node tools/e2e.js            # core app: layout, points, medicines, rewards, accessibility, reward sign-in (59 checks)
 node tools/e2e-features.js   # check-in, rest day, caregiver alerts, Hindi, user testing, offline (67 checks: also streaks, freezes, scratch card, badges, refills, glass, motion, Christmas, sounds, Easter egg)
 node tools/e2e-momo.js       # setup, wardrobe, hair coverage, coming-soon chat, chat server in test mode (48 checks)
-node tools/e2e-cloud.js ../momentum-admin   # accounts, consent, sync, admin console, edits, insights, tags, notes, timeline, announcements, test users, support chat, admin team roles, Christmas from the admin (58 checks)
+node tools/e2e-cloud.js ../momentum-admin   # accounts, consent, sync, admin console, edits, insights, tags, notes, timeline, announcements, test users, support chat, admin team roles, Christmas from the admin, verified points and every cheat we could think of (81 checks)
 DENO_CERT=... node tools/e2e-push.js         # the phone-notification function under Deno, with a fake database and push service (16 checks)
 ```
 
@@ -152,7 +180,7 @@ This prototype simulates everything that touches money or partners. A real launc
 2. **Subscriptions.** UPI AutoPay mandates through a payment gateway such as Razorpay or Cashfree, with webhooks for renewals and failures.
 3. **Cashback payouts.** A payouts API that sends to a verified UPI ID, with KYC limits and reconciliation. Google Pay cashback specifically requires a partnership. Otherwise, use a plain UPI payout.
 4. **Partner offers.** Coupon inventory from restaurant and brand partners, or an offers aggregator.
-5. **Anti-abuse.** Server-side caps, device and account limits, anomaly checks on completion patterns, and optional proof for big tasks.
+5. **Anti-abuse.** Done: verified points, payout caps, red flags and photo proof (see Verified points). Still to add: phone-number (OTP) verification, one UPI ID per person, and a short hold before new points can be claimed.
 6. **Reminders.** Push notifications for task and dose times.
 7. **Compliance.** Health data handling under India's DPDP Act, clear consent for caregiver sharing, and a medical disclaimer.
 8. **Unit economics.** The monthly claim limit plus partner-funded coupons should keep the cost of rewards below the subscription price. `economy.js` is where to model that.

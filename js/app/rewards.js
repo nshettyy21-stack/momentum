@@ -15,7 +15,7 @@
     { id: 'cafe', kind: 'food', name: '20% off, up to ₹100', partner: 'Partner cafés', pts: 150, value: 100, premium: false },
     { id: 'bowl', kind: 'food', name: '₹75 off a healthy meal', partner: 'Salad & bowl partners', pts: 200, value: 75, premium: false },
     { id: 'thali', kind: 'food', name: '₹60 off a lunch thali', partner: 'Partner restaurants', pts: 170, value: 60, premium: false },
-    { id: 'dine', kind: 'food', name: '₹200 off a dinner for two', partner: 'Premium restaurants', pts: 450, value: 200, premium: true },
+    { id: 'dine', kind: 'food', name: '₹150 off a dinner for two', partner: 'Premium restaurants', pts: 400, value: 150, premium: true },
     { id: 'grocery', kind: 'shopping', name: '₹50 off fresh groceries', partner: 'Grocery partners', pts: 180, value: 50, premium: false },
     { id: 'gym', kind: 'shopping', name: 'Free gym day pass', partner: 'Fitness partners', pts: 250, value: 150, premium: false },
     { id: 'movie', kind: 'shopping', name: '₹100 off a movie ticket', partner: 'Cinema partners', pts: 300, value: 100, premium: true }
@@ -32,7 +32,7 @@
     const pts = S().points;
     $('rw-points').textContent = pts.toLocaleString('en-IN');
     $('rw-worth').textContent = `worth about ${E.fmtINR(E.rupees(pts))}`;
-    const used = E.claimedThisMonth(), lim = E.plan.monthlyClaim;
+    const used = E.claimedThisMonth(), lim = E.claimCap();
     $('rw-claim').textContent = `${E.fmtINR(used)} of ${E.fmtINR(lim)} claimed this month`;
     $('rw-claim-bar').style.width = Math.min(100, used / lim * 100).toFixed(1) + '%';
   }
@@ -97,6 +97,15 @@
   }
 
   function claim(r) {
+    // Rewards are paid only to accounts whose points the server has checked
+    if (!(M.Ledger && M.Ledger.on)) {
+      const signed = M.Cloud && M.Cloud.user;
+      M.UI.sheet(signed ? 'Rewards are almost ready' : 'Create a free account to claim', {
+        text: signed ? 'We\'re switching on verified points. Please try again a little later.' : 'We check every point on our side before paying out, so rewards stay fair for everyone. It takes a minute, and your progress comes with you.',
+        options: signed ? [{ title: 'OK', onPick: () => {} }] : [{ title: 'Sign up or log in', desc: 'Keep your points and claim rewards.', onPick: () => M.Onboarding.openAccount() }, { title: 'Not now', onPick: () => {} }]
+      });
+      return;
+    }
     const node = U.el('div');
     const isCash = r.kind === 'cashback';
     node.innerHTML = `<p class="muted">Use <b class="tnum">${r.pts.toLocaleString('en-IN')} points</b> for <b>${U.esc(r.name)}</b>. This counts ${E.fmtINR(r.value)} toward your monthly limit.</p>
@@ -105,16 +114,20 @@
     const row = U.el('div', { class: 'row' });
     const yes = U.el('button', { class: 'btn btn-primary', type: 'button' }, isCash ? 'Send cashback' : 'Get coupon');
     const no = U.el('button', { class: 'btn btn-ghost', type: 'button' }, 'Cancel');
-    yes.addEventListener('click', () => {
+    yes.addEventListener('click', async () => {
       let upi = null;
       if (isCash) {
         upi = node.querySelector('#upi-id').value.trim();
         if (!/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(upi)) { node.querySelector('#upi-err').hidden = false; return; }
       }
       if (S().points < r.pts || r.value > E.claimLeft()) { M.UI.closeSheet(); return; }
+      yes.disabled = true; yes.textContent = 'Checking…';
+      const res = await M.Ledger.redeem({ id: r.id, upi });
+      if (!res || res.ok === false) { yes.disabled = false; yes.textContent = isCash ? 'Send cashback' : 'Get coupon'; M.UI.toast((res && res.reason) || 'Couldn\'t claim right now.'); return; }
       const c = code();
       M.Store.update(s => s.redemptions.unshift({ rewardId: r.id, title: r.partner + ': ' + r.name, code: c, upi, at: Date.now(), value: r.value, month: U.monthKey() }));
       M.Store.addPoints(-r.pts, r.name, 'redeem');
+      M.Ledger.adopt(res);
       M.Sound.play('yay');
       M.UI.closeSheet();
       done(r, c, upi);
@@ -151,6 +164,6 @@
 
   M.Rewards = {
     REWARDS,
-    init() { M.bus.on('points', render); M.bus.on('store', render); M.bus.on('plan', render); render(); }
+    init() { M.bus.on('points', render); M.bus.on('store', render); M.bus.on('plan', render); M.bus.on('ledger', render); render(); }
   };
 })(window.Momentum = window.Momentum || {});

@@ -70,7 +70,7 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
     await p.evaluate(() => Momentum.Store.update(() => { delete Momentum.Store.day().doses['m-vitd@09:00']; }));
     await p.click('.dose[data-key="m-vitd@09:00"] [data-act="skip"]'); await p.waitForTimeout(150); await pick(p, /forgot/);
     ok('Caregiver: 2 in a row sends the alert', toasts.some(t => /Asha.*2 missed doses/.test(t)), toasts.join(' | '));
-    await p.evaluate(() => { location.hash = '#account'; }); await p.waitForTimeout(200);
+    await p.evaluate(() => { location.hash = '#settings'; }); await p.waitForTimeout(200);
     await p.click('#cg-preview'); await p.waitForTimeout(200);
     const pv = await p.evaluate(() => document.getElementById('sheet-body').textContent);
     ok('Caregiver preview shows medicines only, not tasks or points', /Vitamin D/.test(pv) && !/walk|pts|points:/i.test(pv.replace(/Your tasks, points, rewards/, '')));
@@ -82,7 +82,7 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
   // ---- Hindi
   {
     const p = await open();
-    await p.evaluate(() => { location.hash = '#account'; }); await p.waitForTimeout(150);
+    await p.evaluate(() => { location.hash = '#settings'; }); await p.waitForTimeout(150);
     await p.selectOption('#p-lang', 'hi'); await p.waitForTimeout(200);
     await p.evaluate(() => { location.hash = '#today'; }); await p.waitForTimeout(250);
     const tabs = await p.evaluate(() => [...document.querySelectorAll('.tab span')].map(s => s.textContent));
@@ -94,7 +94,7 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
     await shot(p, 'hindi');
     await p.reload(); await p.waitForFunction(() => window.Momentum && Momentum.I18n); await p.waitForTimeout(300);
     ok('Hindi: remembered after reload', (await p.textContent('#meds-h')) === 'दवाइयाँ');
-    await p.evaluate(() => { location.hash = '#account'; }); await p.waitForTimeout(150);
+    await p.evaluate(() => { location.hash = '#settings'; }); await p.waitForTimeout(150);
     await Promise.all([p.waitForNavigation(), p.selectOption('#p-lang', 'en')]);
     await p.waitForFunction(() => window.Momentum && Momentum.Today && Momentum.Today.brain);
     ok('Switching back to English works', (await p.textContent('#meds-h')) === 'Medicines');
@@ -104,7 +104,7 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
 
   // ---- user testing mode, full session
   {
-    const p = await open({}, '#account');
+    const p = await open({}, '#settings');
     await p.waitForTimeout(150);
     await p.check('#st-consent');
     await Promise.all([p.waitForNavigation(), p.click('#study-form button[type="submit"]')]);
@@ -194,7 +194,7 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
   {
     const p = await open();
     ok('Glass look is on by default', await p.evaluate(() => document.documentElement.classList.contains('glass') && getComputedStyle(document.querySelector('.card')).backdropFilter.includes('blur')));
-    await p.evaluate(() => { location.hash = '#account'; }); await p.waitForTimeout(200);
+    await p.evaluate(() => { location.hash = '#settings'; }); await p.waitForTimeout(200);
     await p.click('#p-glass'); await p.waitForTimeout(150);
     ok('Glass look can be turned off', await p.evaluate(() => !document.documentElement.classList.contains('glass') && Momentum.Store.state.settings.glass === false));
     await p.reload(); await p.waitForFunction(() => window.Momentum && Momentum.Today && Momentum.Today.brain);
@@ -215,7 +215,7 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
     const off = await p.evaluate(() => { const l = document.querySelector('.tab-lens').getBoundingClientRect(), t = document.querySelector('.tab[data-view=rewards]').getBoundingClientRect(); return Math.abs(l.left - t.left) + Math.abs(l.width - t.width) + Math.abs(l.top - t.top); });
     ok('The tab lens glides to the tapped tab', off < 1.5, 'off by ' + off);
     ok('Pinch and double-tap zoom are off', await p.evaluate(() => /user-scalable=no/.test(document.querySelector('meta[name=viewport]').content) && getComputedStyle(document.documentElement).touchAction === 'manipulation'));
-    await p.evaluate(() => { location.hash = '#account'; }); await p.waitForTimeout(400);
+    await p.evaluate(() => { location.hash = '#settings'; }); await p.waitForTimeout(400);
     await p.selectOption('#p-text', '1.25');
     ok('Text size can be made bigger instead', await p.evaluate(() => document.documentElement.classList.contains('text-big') && getComputedStyle(document.querySelector('main')).zoom === '1.25'));
     const before = await p.evaluate(() => Momentum.Store.state.points);
@@ -224,7 +224,8 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
     ok('The points counter rolls to the new total', (await p.textContent('#hdr-points')).replace(/,/g, '') === String(before + 300));
     const q = await open({ reducedMotion: 'reduce' });
     await q.click('.tab[data-view="tasks"]');
-    ok('Reduced motion: screens switch without animation', await q.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && !(a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.momo-svg, .room, .duo'))).length === 0));
+    const runningAnims = await q.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && !(a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.momo-svg, .room, .duo'))).map(a => (a.effect.target.className || a.effect.target.tagName) + ':' + (a.animationName || a.transitionProperty || 'js')));
+    ok('Reduced motion: screens switch without animation', runningAnims.length === 0, runningAnims.join(' | '));
     ok('No console errors (motion)', p.errors.length === 0 && q.errors.length === 0, p.errors.concat(q.errors).slice(0, 3).join(' | '));
     await p.context().close(); await q.context().close();
   }
@@ -243,7 +244,7 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
     await p.click('#xmas-undress'); await p.waitForTimeout(200);
     const back = await p.evaluate(() => { const s = Momentum.Store.state; return s.avatar.hat !== 'santa-hat' && s.avatar.top !== 'xmas-sweater'; });
     ok('Christmas: dress up you and MOMO, and undo it', dressed && back);
-    await p.evaluate(() => { location.hash = '#account'; }); await p.waitForTimeout(400);
+    await p.evaluate(() => { location.hash = '#settings'; }); await p.waitForTimeout(400);
     await p.uncheck('#p-festive'); await p.waitForTimeout(200);
     ok('Christmas: the effects can be switched off in Account', await p.evaluate(() => !document.documentElement.classList.contains('xmas') && !document.querySelector('canvas.snow')));
     ok('Help & support shows the support email when logged out', /nshettyy21@gmail\.com/.test(await p.textContent('#support-body')));

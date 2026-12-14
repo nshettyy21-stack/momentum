@@ -33,7 +33,7 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     /* ---------- user signs up in the app ---------- */
     const app = await page();
     await app.goto(BASE + '/index.html#today');
-    await app.evaluate(() => localStorage.setItem('mockdb', JSON.stringify({ auth: [], admins: ['admin@test.dev'], rev: true, tables: { momentum_users: [], momentum_admin_log: [], momentum_admin_notes: [], momentum_announcements: [] } })));
+    await app.evaluate(() => localStorage.setItem('mockdb', JSON.stringify({ auth: [], admins: ['admin@test.dev'], rev: true, tables: { momentum_users: [], momentum_admin_log: [], momentum_admin_notes: [], momentum_announcements: [], momentum_settings: [{ id: 1, spot_check_pct: 0 }] } })));
     await app.waitForSelector('#onboard:not([hidden])');
     await app.click('[data-ob="next"]');
     ok('Setup asks to create an account', /Create your account/.test(await app.textContent('#ob-title')));
@@ -171,8 +171,8 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await app.waitForFunction(() => Momentum.Store.state.adminRev === 3, null, { timeout: 8000 });
     await app.waitForTimeout(1600);
     await app.waitForFunction(() => window.Momentum && Momentum.Today && Momentum.Today.brain);
-    const st = await app.evaluate(() => ({ pts: Momentum.Store.state.points, plan: Momentum.Store.state.plan.id, h: Momentum.Store.state.history[0].label, t: Momentum.Store.state.tasks.find(t => t.id === 't-read').title }));
-    ok('User\'s app adopts the admin changes', st.pts === 1360 && st.plan === 'plus' && st.h === 'Thanks for testing' && st.t === 'Read 5 pages', JSON.stringify(st));
+    const st = await app.evaluate(() => ({ pts: Momentum.Store.state.points, plan: Momentum.Store.state.plan.id, h: Momentum.Store.state.history.some(x => x.label === 'Thanks for testing'), t: Momentum.Store.state.tasks.find(t => t.id === 't-read').title }));
+    ok('User\'s app adopts the admin changes (example points aren\'t verified: 20 + 100)', st.pts === 120 && st.plan === 'plus' && st.h && st.t === 'Read 5 pages', JSON.stringify(st));
     await app.waitForSelector('#announce .announce', { timeout: 6000 });
     ok('App shows the announcement banner', /New: streak freezes/.test(await app.textContent('#announce')));
     await app.click('#announce button');
@@ -180,7 +180,7 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await app.reload(); await app.waitForTimeout(1200);
     ok('A dismissed announcement stays hidden', !(await app.$('#announce .announce')));
     await app.click('.task[data-id="t-water"] .check');
-    await app.waitForFunction(() => JSON.parse(localStorage.getItem('mockdb')).tables.momentum_users[0].points === 1360 + 15, null, { timeout: 8000 });
+    await app.waitForFunction(() => JSON.parse(localStorage.getItem('mockdb')).tables.momentum_users[0].points === 120 + 15, null, { timeout: 8000 });
     ok('User keeps syncing after an admin change (Plus 1.5×)', true);
 
     /* ---------- support tickets, answered live ---------- */
@@ -258,10 +258,108 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await ph.waitForSelector('#ob-err:not([hidden])');
     ok('Wrong password is explained', /don't match/.test(await ph.textContent('#ob-err')));
     await ph.fill('#ob-pass', 'goodpass123'); await ph.click('#ob-acct-btn');
-    await ph.waitForFunction(() => window.Momentum && Momentum.Store.state.onboarded && Momentum.Store.state.points === 1375, null, { timeout: 8000 });
+    await ph.waitForFunction(() => window.Momentum && Momentum.Store.state.onboarded && Momentum.Store.state.points === 135, null, { timeout: 8000 });
     ok('Logging in on a new phone brings the data back', true);
     await shot(ph, 'app-restored');
     await c2.close();
+
+    /* ---------- verified points: no loopholes ---------- */
+    const L = () => app.evaluate(() => Momentum.Ledger.sync().then(b => b && b.balance));
+    const raw = (name, args) => app.evaluate(([n, a]) => window.supabase.createClient('x', 'y', { auth: { storageKey: 'momentum.auth' } }).rpc(n, a).then(r => r.data), [name, args]);
+    const photoOf = refArgs => app.evaluate(async ([k, id]) => { const c = document.createElement('canvas'); c.width = 40; c.height = 30; c.getContext('2d').fillRect(0, 0, 40, 30); const b = await new Promise(r => c.toBlob(r, 'image/jpeg')); return Momentum.Ledger.photo(Momentum.Ledger.ref(k, id), new File([b], 'proof.jpg', { type: 'image/jpeg' })); }, refArgs);
+    await app.goto(BASE + '/index.html#today'); await app.reload(); await app.waitForFunction(() => window.Momentum && Momentum.Ledger && Momentum.Ledger.on, null, { timeout: 8000 });
+    const v0 = await L();
+    await app.evaluate(() => Momentum.Store.update(s => { s.points = 99999; }));
+    await L();
+    ok('Editing points on the phone does nothing: the server balance wins', await app.evaluate(() => Momentum.Store.state.points) === v0, String(await app.evaluate(() => Momentum.Store.state.points)));
+    const today = await app.evaluate(() => Momentum.util.today()), old = await app.evaluate(() => Momentum.util.daysAgo(3));
+    let r = await raw('momentum_earn', { p_kind: 'task', p_id: 't-walk', p_day: today });
+    ok('The same task can\'t earn twice in a day', r.ok && r.again && r.balance === v0, JSON.stringify(r).slice(0, 120));
+    r = await raw('momentum_earn', { p_kind: 'task', p_id: 't-walk', p_day: old });
+    ok('Old days can\'t be claimed', r.ok === false && /today and yesterday/.test(r.reason));
+    r = await raw('momentum_earn', { p_kind: 'task', p_id: 'fake-task', p_day: today });
+    ok('Made-up tasks earn nothing', r.ok === false && (await L()) === v0);
+    r = await raw('momentum_earn', { p_kind: 'scratch', p_id: 'card', p_day: today });
+    ok('The scratch card needs the daily goal, checked by the server', r.ok === false && /daily goal/.test(r.reason));
+    r = await raw('momentum_redeem', { p_reward: 'cash100', p_ref: 'redeem:x1' });
+    ok('Rewards need enough verified points', r.ok === false && /verified points/.test(r.reason));
+
+    // medicines: a plain tick earns half, a photo earns the rest
+    await app.click('.dose[data-key="m-bp@08:00"] [data-act="take"]'); await app.waitForTimeout(700);
+    const v1 = await L();
+    ok('A dose without proof earns half (8 of 15 on Plus)', v1 - v0 === 8, `${v1 - v0}`);
+    await app.waitForSelector('.dose[data-key="m-bp@08:00"] [data-act="photo"]');
+    const shotOk = await photoOf(['dose', 'm-bp@08:00']);
+    const v2 = await L();
+    ok('A photo of the strip upgrades it to full points', shotOk && v2 - v1 === 7, `${v2 - v1}`);
+    await shot(app, 'app-verified-dose');
+
+    // caregiver confirm link
+    const tok = await raw('momentum_care_link', {});
+    await app.click('.dose[data-key="m-bp@20:00"] [data-act="take"]'); await app.waitForTimeout(700);
+    const v3 = await L();
+    const cg = await ctx.newPage(); cg.on('pageerror', e => errs.push(e.message));
+    await cg.goto(BASE + '/index.html#care=' + tok); await cg.waitForSelector('.care-list [data-ref]');
+    ok('The caregiver link shows only the medicine log', /Confirm Priya's medicines/.test(await cg.textContent('#care-page')) && !(await cg.isVisible('#onboard')));
+    await shot(cg, 'care-confirm');
+    await cg.click('.care-list [data-ref*="20:00"]'); await cg.waitForSelector('.care-list li:has-text("20:00") .state');
+    const v3b = await L();
+    ok('A dose the caregiver confirms earns full points', v3b - v3 === 7, `${v3b - v3}`);
+    await cg.close();
+
+    // timer tasks: points only after the timer has really run
+    await app.evaluate(() => Momentum.Store.update(s => { s.tasks.push({ id: 't-focus', title: 'Focus block', cat: 'work', size: 'm', repeat: 'daily', time: '', timed: 15, createdOn: Momentum.util.today() }); }));
+    await app.evaluate(() => Momentum.Cloud.pushNow());
+    await app.click('.task[data-id="t-focus"] .check'); await app.waitForTimeout(500);
+    ok('Ticking a timer task starts the timer instead of giving points', await app.isVisible('.task[data-id="t-focus"] .ri-timer') && await app.evaluate(() => !Momentum.Store.day().tasks['t-focus']));
+    r = await raw('momentum_earn', { p_kind: 'task', p_id: 't-focus', p_day: today });
+    ok('The server refuses a timer task before the time is up', r.ok === false && /timer/.test(r.reason));
+    await app.evaluate(() => { const d = JSON.parse(localStorage.getItem('mockdb')); d.tables.momentum_timers.forEach(t => { t.started_at = new Date(Date.now() - 16 * 60000).toISOString(); }); localStorage.setItem('mockdb', JSON.stringify(d)); });
+    const v4 = await L();
+    await app.evaluate(() => { Momentum.Store.day().timers['t-focus'] = Date.now() - 16 * 60000; });
+    await app.click('.task[data-id="t-focus"] [data-act="stop"]');
+    await app.click('.task[data-id="t-focus"] .check'); await app.waitForSelector('#sheet:not([hidden])');
+    await app.evaluate(() => [...document.querySelectorAll('#sheet button')].find(b => /I did it/.test(b.textContent)).click()); await app.waitForTimeout(800);
+    const v4b = await L();
+    ok('After the timer, the task earns verified points', v4b - v4 === 30, `${v4b - v4}`);
+
+    // random spot checks (open today's scratch card first, so its prize doesn't land mid-check)
+    await app.evaluate(() => Momentum.Habits.openScratch()); await app.waitForTimeout(1800);
+    await app.evaluate(() => document.querySelectorAll('.scratch-bg').forEach(b => b.remove()));
+    await app.evaluate(() => { const d = JSON.parse(localStorage.getItem('mockdb')); d.tables.momentum_settings[0].spot_check_pct = 100; localStorage.setItem('mockdb', JSON.stringify(d)); });
+    const v5 = await L();
+    await app.click('.task[data-id="t-read"] .check'); await app.waitForSelector('#verify-card:not([hidden]) [data-ref]', { timeout: 6000 });
+    ok('A spot check holds the points until a photo is added', (await L()) === v5 && /Spot check/.test(await app.textContent('#verify-card')));
+    await shot(app, 'app-spot-check');
+    await photoOf(['task', 't-read']);
+    const v5b = await L();
+    ok('The photo releases the spot-check points', v5b - v5 === 15 && await app.isHidden('#verify-card'), `${v5b - v5} ${JSON.stringify((await db(app)).tables.momentum_points.slice(-4).map(r => [r.kind, r.ref, r.pts, r.status]))}`);
+    await app.evaluate(() => { const d = JSON.parse(localStorage.getItem('mockdb')); d.tables.momentum_settings[0].spot_check_pct = 0; localStorage.setItem('mockdb', JSON.stringify(d)); });
+
+    // the monthly payout cap keeps it profitable (Plus ₹399 → at most ₹199 a month)
+    await adm.evaluate(x => localStorage.setItem('mockdb', x), JSON.stringify(await db(app)));
+    await adm.click('#refresh'); await adm.waitForTimeout(400);
+    await adm.fill('#cmd', 'points priya +3000 Test credit'); await adm.press('#cmd', 'Enter'); await adm.waitForTimeout(600);
+    await app.evaluate(x => localStorage.setItem('mockdb', x), JSON.stringify(await db(adm)));
+    r = await raw('momentum_redeem', { p_reward: 'dine', p_ref: 'redeem:t1', p_upi: null });
+    ok('A reward within the cap can be claimed', r.ok === true && r.claimed_inr === 150 && r.cap_inr === 199, JSON.stringify(r).slice(0, 140));
+    r = await raw('momentum_redeem', { p_reward: 'cash100', p_ref: 'redeem:t2', p_upi: 'priya@okaxis' });
+    ok('Going over ₹199 of rewards in a month is refused', r.ok === false && /limit/.test(r.reason));
+    r = await raw('momentum_redeem', { p_reward: 'dine', p_ref: 'redeem:t1' });
+    ok('Replaying a claim doesn\'t pay twice', r.again === true && r.claimed_inr === 150);
+
+    // admin: red flags, photo proof, payouts
+    await app.evaluate(() => { const d = JSON.parse(localStorage.getItem('mockdb')); d.tables.momentum_users[0].points = 99999; localStorage.setItem('mockdb', JSON.stringify(d)); });
+    await adm.evaluate(x => localStorage.setItem('mockdb', x), JSON.stringify(await db(app)));
+    await adm.click('#refresh'); await adm.waitForTimeout(400);
+    await adm.click('a.nav[href="#/safety"]'); await adm.waitForSelector('.crumbs:has-text("~/safety")'); await adm.waitForSelector('.proofs img');
+    const sf = await adm.textContent('.main');
+    ok('Points safety flags a phone showing more points than verified', /more points than verified/.test(sf));
+    ok('Points safety shows photo proof, payouts and blocked attempts', /dine/.test(sf) && /Finish the timer first/.test(sf) && (await adm.$$('.proofs img')).length >= 2);
+    await shot(adm, 'admin-safety');
+    await adm.click('a.nav[href="#/settings"]'); await adm.waitForSelector('#rules-form');
+    await adm.fill('#rules-form [name=pct]', '40'); await adm.click('#rules-form button[type=submit]'); await adm.waitForTimeout(300);
+    ok('Admin can change the payout cap', (await db(adm)).tables.momentum_settings[0].payout_pct === 40);
 
     /* ---------- editing before the setup SQL ---------- */
     await adm.evaluate(() => { const d = JSON.parse(localStorage.getItem('mockdb')); d.rev = false; d.tables.momentum_users.forEach(r => delete r.admin_rev); localStorage.setItem('mockdb', JSON.stringify(d)); });
@@ -270,6 +368,12 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await adm.waitForSelector('.crumbs:has-text("~/setup")');
     ok('Without the setup SQL, edits are blocked and Setup explains why', /run the SQL below/.test(await adm.textContent('.main')));
     await shot(adm, 'admin-setup');
+
+    /* ---------- deleting the account removes the points record and photos ---------- */
+    const uidP = await app.evaluate(() => Momentum.Cloud.user.id);
+    await app.evaluate(() => Momentum.Cloud.deleteMine());
+    d = await db(app);
+    ok('Deleting your account removes your points record and proof photos (paid rewards stay)', d.tables.momentum_points.filter(r => r.user_id === uidP).every(r => r.kind === 'redeem') && !Object.keys(d.storage || {}).some(k => k.startsWith(uidP)) && !d.tables.momentum_users.some(r => r.id === uidP));
 
     ok('No console errors (app and admin)', errs.length === 0, errs.slice(0, 4).join(' | '));
   } catch (e) {

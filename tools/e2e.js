@@ -99,9 +99,9 @@ const ok = (name, cond, info = '') => { results.push([cond ? 'PASS' : 'FAIL', na
     const p0 = await pts(p);
     await p.click('.task[data-id="t-walk"] .check');
     ok('Plus gives 1.5x (medium task = 30)', (await pts(p)) - p0 === 30, `${(await pts(p)) - p0}`);
-    ok('Plus claim limit is ₹600', (await p.evaluate(() => Momentum.Economy.plan.monthlyClaim)) === 600);
+    ok('Plus claim limit is ₹199 (50% of ₹399)', (await p.evaluate(() => Momentum.Economy.plan.monthlyClaim)) === 199);
     await p.evaluate(() => Momentum.Store.update(s => { s.plan.id = 'basic'; }));
-    ok('Basic claim limit is ₹200', (await p.evaluate(() => Momentum.Economy.plan.monthlyClaim)) === 200);
+    ok('Basic claim limit is ₹149 (50% of ₹299)', (await p.evaluate(() => Momentum.Economy.plan.monthlyClaim)) === 149);
     await p.context().close();
   }
 
@@ -111,6 +111,14 @@ const ok = (name, cond, info = '') => { results.push([cond ? 'PASS' : 'FAIL', na
     await p.evaluate(() => { location.hash = '#rewards'; }); await p.waitForTimeout(150);
     const prem = await p.evaluate(() => [...document.querySelectorAll('.reward')].filter(r => /Unlock with Plus/.test(r.textContent)).length);
     ok('Premium rewards locked on Basic', prem > 0, `${prem} locked`);
+    await p.evaluate(() => Momentum.Store.update(s => { s.redemptions = []; })); await p.waitForTimeout(100);
+    await p.evaluate(() => [...document.querySelectorAll('.reward')].find(x => x.textContent.includes('lunch thali')).querySelector('.btn').click());
+    await p.waitForTimeout(150);
+    ok('Without an account, claiming asks you to sign up (points are verified first)', /Create a free account to claim/.test(await p.textContent('#sheet')));
+    await closeSheet(p);
+    // signed in with verified points (the server side is tested in e2e-cloud)
+    await p.evaluate(() => { Object.defineProperty(Momentum.Ledger, 'on', { get: () => true }); Momentum.Ledger.redeem = async () => ({ ok: true }); Momentum.Ledger.adopt = () => {}; Momentum.Store.update(s => { s.redemptions = []; }); });
+    await p.waitForTimeout(100);
     const p0 = await pts(p);
     await p.evaluate(() => [...document.querySelectorAll('.reward')].find(x => x.textContent.includes('lunch thali')).querySelector('.btn').click());
     await p.waitForTimeout(150);
@@ -120,9 +128,9 @@ const ok = (name, cond, info = '') => { results.push([cond ? 'PASS' : 'FAIL', na
     ok('Claiming a coupon spends 170 points', p0 - (await pts(p)) === 170, `${p0} → ${await pts(p)}`);
     ok('Coupon code is shown', /^MOMO-/.test(codeTxt), codeTxt);
     const left = await p.evaluate(() => Momentum.Economy.claimLeft());
-    ok('Monthly limit tracks claims (₹200 − ₹100 − ₹60 = ₹40)', left === 40, `left ₹${left}`);
+    ok('Monthly limit tracks claims (₹149 − ₹60 = ₹89)', left === 89, `left ₹${left}`);
     await closeSheet(p);
-    const blocked = await p.evaluate(() => [...document.querySelectorAll('.reward')].find(x => x.textContent.includes('healthy meal')).querySelector('.btn').disabled);
+    const blocked = await p.evaluate(() => [...document.querySelectorAll('.reward')].find(x => x.textContent.includes('gym day pass')).querySelector('.btn').disabled);
     ok('Reward over the monthly limit cannot be claimed', blocked);
     // cashback on Plus: UPI validation
     await p.evaluate(() => Momentum.Store.update(s => { s.plan.id = 'plus'; })); await p.waitForTimeout(100);

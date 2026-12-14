@@ -69,7 +69,7 @@
     }
     $('nudge-text').textContent = t.tiny ? `${t.title}. Too much right now? ${t.tiny}.` : t.title;
     const pts = E.taskPoints(t);
-    const done = U.el('button', { class: 'btn btn-primary', type: 'button' }, pts ? `Done · +${pts} pts` : 'Done');
+    const done = U.el('button', { class: 'btn btn-primary', type: 'button' }, t.timed ? `Start ${t.timed}-min timer` : pts ? `Done · +${pts} pts` : 'Done');
     done.addEventListener('click', () => completeTask(t.id));
     const tmr = U.el('button', { class: 'btn btn-ghost', type: 'button' }, 'Start a 2-min timer');
     tmr.addEventListener('click', () => startTimer(t.id, 2));
@@ -89,7 +89,7 @@
       const li = U.el('li', { class: 'row-item dose', 'data-key': d.key, 'data-state': st ? st.split(':')[0] : (d.time <= hm ? 'due' : 'later') });
       li.innerHTML = `<div class="ri-time tnum">${d.time}</div>
         <div class="ri-main"><div class="ri-title">${U.esc(d.med.name)}</div>
-          <div class="ri-meta">${M.Habits ? M.Habits.refillChip(d.med) : ''}${U.esc(d.med.dose)}${d.med.note ? ' · ' + U.esc(d.med.note) : ''} · ${pts ? `<span class="pts">+${pts} pts</span>` : '<span class="muted">Earns points from tomorrow</span>'}</div></div>
+          <div class="ri-meta">${M.Habits ? M.Habits.refillChip(d.med) : ''}${U.esc(d.med.dose)}${d.med.note ? ' · ' + U.esc(d.med.note) : ''} · ${pts ? `<span class="pts">+${pts} pts</span>${M.Ledger && M.Ledger.on ? `<span class="muted"> · 📷 ${E.dosePoints(d.med, true)}</span>` : ''}` : '<span class="muted">Earns points from tomorrow</span>'}</div></div>
         <div class="ri-actions"></div>`;
       const act = li.querySelector('.ri-actions');
       if (!st) {
@@ -97,7 +97,8 @@
         if (d.time <= hm) li.querySelector('.ri-meta').insertAdjacentHTML('afterbegin', '<span class="chip-due">Due</span> ');
       } else {
         const [s, reason] = st.split(':');
-        act.innerHTML = `<span class="state ${s}">${s === 'taken' ? 'Taken' : 'Skipped' + (reason ? ' · ' + ({ doctor: 'doctor\'s advice', forgot: 'missed', out: 'ran out', other: 'other' })[reason] : '')}</span><button class="btn btn-ghost btn-sm" type="button" data-act="undo">Undo</button>`;
+        const unproven = s === 'taken' && pts && M.Ledger && M.Ledger.on && ((M.Ledger.last || {}).proofless || []).some(x => x.ref === M.Ledger.ref('dose', d.key));
+        act.innerHTML = `<span class="state ${s}">${s === 'taken' ? 'Taken' : 'Skipped' + (reason ? ' · ' + ({ doctor: 'doctor\'s advice', forgot: 'missed', out: 'ran out', other: 'other' })[reason] : '')}</span>${unproven ? '<button class="btn btn-ghost btn-sm" type="button" data-act="photo" aria-label="Add a photo for full points">📷</button>' : ''}<button class="btn btn-ghost btn-sm" type="button" data-act="undo">Undo</button>`;
       }
       ul.appendChild(li);
     });
@@ -120,7 +121,7 @@
       const pts = E.taskPoints(t);
       li.innerHTML = `<button class="check" type="button" data-act="${st === 'done' ? 'undo' : 'done'}" aria-label="${st === 'done' ? 'Undo ' : 'Complete '}${U.esc(t.title)}"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="ri-main"><div class="ri-title">${U.esc(t.title)}</div>
-          <div class="ri-meta"><span class="cat cat-${t.cat}">${CAT[t.cat] || 'Task'}</span>${t.time ? `<span class="tnum">${t.time}</span>` : ''}${st ? '' : (pts ? `<span class="pts">+${pts} pts</span>` : '<span class="muted">0 pts (limit)</span>')}${st === 'missed' ? '<span class="muted">Tomorrow</span>' : ''}</div></div>
+          <div class="ri-meta"><span class="cat cat-${t.cat}">${CAT[t.cat] || 'Task'}</span>${t.time ? `<span class="tnum">${t.time}</span>` : ''}${t.timed && !st ? `<span class="muted">⏱ ${t.timed} min</span>` : ''}${st ? '' : (pts ? `<span class="pts">+${pts} pts</span>` : '<span class="muted">0 pts (limit)</span>')}${st === 'missed' ? '<span class="muted">Tomorrow</span>' : ''}</div></div>
         <div class="ri-actions"></div>`;
       const act = li.querySelector('.ri-actions');
       if (!st) act.innerHTML = `<button class="btn btn-ghost btn-sm" type="button" data-act="later">Later</button>`;
@@ -180,9 +181,10 @@
   /* ---------------- actions ---------------- */
   function toastPts(pts, label) { if (pts) { M.Sound.play('coin'); M.UI.toast(`+${pts} points · ${label}`, 'coin'); } }
 
-  function completeTask(id) {
+  function completeTask(id, opts) {
     const t = S().tasks.find(x => x.id === id);
     if (!t || status('task', id) === 'done') return;
+    if (t.timed && !(opts && opts.timer)) { if (!timer || timer.id !== id) startTimer(id, t.timed, true); else M.UI.toast('Keep going! It counts when the timer ends.'); return; }
     const pts = E.taskPoints(t);
     M.Store.update(() => {
       const d = M.Store.day();
@@ -192,6 +194,7 @@
     });
     if (pts) M.Store.addPoints(pts, t.title, 'earn');
     else M.UI.toast('Done! Today\'s points limit is reached, but this still counts.');
+    if (M.Ledger) M.Ledger.earn('task', id, pts);
     if (timer && timer.id === id) stopTimer();
     toastPts(pts, t.title);
     const allDone = E.tasksForToday().every(x => status('task', x.id) === 'done');
@@ -213,6 +216,7 @@
       }
     });
     if (pts) M.Store.addPoints(-pts, 'Undone', 'undo');
+    if (M.Ledger && pts) M.Ledger.undo(kind, key, pts);
     render();
   }
 
@@ -229,9 +233,14 @@
     });
   }
 
-  function startTimer(id, minutes) {
+  function startTimer(id, minutes, proof) {
     stopTimer(true);
-    timer = { id, end: Date.now() + minutes * 60000, total: minutes * 60000 };
+    let start = Date.now();
+    if (proof) {
+      const d = M.Store.day(); d.timers = d.timers || {};
+      if (d.timers[id]) start = d.timers[id]; else { d.timers[id] = start; M.Store.save(); if (M.Ledger) M.Ledger.timerStart(id); }
+    }
+    timer = { id, end: start + minutes * 60000, total: minutes * 60000, proof };
     timer.iv = setInterval(tickTimer, 1000);
     brain.onGoal('timer', S().tasks.find(x => x.id === id) || {});
     render();
@@ -255,7 +264,7 @@
       M.UI.sheet('Time\'s up!', {
         text: 'How did it go?',
         options: [
-          { title: 'I did it', desc: 'Mark it done and collect the points.', onPick: () => completeTask(id) },
+          { title: 'I did it', desc: 'Mark it done and collect the points.', onPick: () => completeTask(id, { timer: true }) },
           { title: 'I started, that\'s enough for now', desc: 'Starting is the hard part. Keep it open for later.', onPick: () => { brain.emote('proud', { line: 'Starting is the hardest part. Proud of you.', duration: 2600 }); render(); } }
         ]
       });
@@ -266,10 +275,12 @@
     const d = E.dosesForToday().find(x => x.key === key);
     if (!d || status('dose', key)) return;
     const pts = E.dosePoints(d.med);
-    M.Store.update(() => { const day = M.Store.day(); day.doses[key] = 'taken'; day.dosePts = day.dosePts || {}; day.dosePts[key] = pts; if (typeof d.med.stock === 'number') d.med.stock = Math.max(0, d.med.stock - 1); });
+    M.Store.update(() => { const day = M.Store.day(); day.doses[key] = 'taken'; day.dosePts = day.dosePts || {}; day.dosePts[key] = pts; if (typeof d.med.stock === 'number') { if (d.med.stock === 0) { day.noStock = day.noStock || {}; day.noStock[key] = 1; } d.med.stock = Math.max(0, d.med.stock - 1); } });
     if (M.Habits) M.Habits.checkRefill(d.med);
     if (pts) M.Store.addPoints(pts, `${d.med.name} (${d.time})`, 'earn');
+    if (M.Ledger && pts) M.Ledger.earn('dose', key, pts);
     toastPts(pts, d.med.name);
+    if (pts && M.Ledger && M.Ledger.on) setTimeout(() => M.UI.toast(`Tip: tap 📷 and snap the strip for +${E.dosePoints(d.med, true) - pts} more`), 1800);
     brain.onGoal('done', { medication: true });
     render();
   }
@@ -309,8 +320,10 @@
         const b = e.target.closest('[data-act]'); if (!b) return;
         const key = b.closest('.dose').dataset.key, a = b.dataset.act;
         if (a === 'take') takeDose(key); else if (a === 'skip') skipDose(key); else if (a === 'undo') undo('dose', key);
+        else if (a === 'photo' && M.Ledger) M.Ledger.photo(M.Ledger.ref('dose', key)).then(render);
       });
       M.bus.on('store', render);
+      M.bus.on('ledger', renderDoses);
       render();
       setInterval(() => { if (!document.hidden) renderDoses(); }, 60000);
     },

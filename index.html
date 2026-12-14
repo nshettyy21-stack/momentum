@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2a155f81679e">
+<meta name="app-build" content="3280626d3d34">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>MOMENTUM</title>
 <meta name="description" content="Small steps, real rewards: tasks, routines and medicines that earn cashback and food offers.">
@@ -52,9 +52,10 @@
   <main>
     <!-- ================= TODAY ================= -->
     <section class="view" data-view="today" aria-labelledby="today-hello">
-      <div class="sample-note" id="sample-note" hidden>You're looking at example tasks, medicines and points. <a href="#account">Clear them in Account</a> to start fresh.</div>
+      <div class="sample-note" id="sample-note" hidden>You're looking at example tasks, medicines and points. <a href="#settings">Clear them in Settings</a> to start fresh.</div>
       <div id="announce" aria-live="polite"></div>
       <section class="card xmas-card" id="xmas-card" aria-label="Christmas" hidden></section>
+      <section class="card verify-card" id="verify-card" aria-live="polite" hidden></section>
       <div class="today-head">
         <div><h1 id="today-hello">Hello</h1><p class="muted" id="today-date"></p></div>
       </div>
@@ -208,6 +209,7 @@
               <div class="field"><label for="tf-size">Effort</label><select id="tf-size"><option value="s">Small (under 5 min)</option><option value="m" selected>Medium (5–20 min)</option><option value="l">Big (20+ min)</option></select><p class="hint" id="tf-size-hint"></p></div>
               <div class="field"><label for="tf-time">Reminder time <span class="muted">(optional)</span></label><input id="tf-time" type="time"></div>
             </div>
+            <div class="field"><label for="tf-timed">Prove it with a timer <span class="muted">(optional)</span></label><select id="tf-timed"><option value="0">No timer</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option></select><p class="hint">Points count once the timer finishes. Great for reading, walks and focus time.</p></div>
             <div class="field"><label for="tf-tiny">Tiny version for low-energy days <span class="muted">(optional)</span></label><input id="tf-tiny" type="text" maxlength="60" placeholder="e.g. Just put on your shoes"></div>
             <div class="row"><button class="btn btn-primary" type="submit" id="tf-submit">Add task</button><button class="btn btn-ghost" type="button" id="tf-cancel" hidden>Cancel</button></div>
           </form>
@@ -269,58 +271,70 @@
 
     <!-- ================= ACCOUNT ================= -->
     <section class="view" data-view="account" aria-labelledby="acc-title" hidden>
-      <h1 id="acc-title">Account</h1>
-      <div class="manage-grid">
-        <div class="col">
-          <section class="card" aria-labelledby="acct-h"><h2 id="acct-h">Your account</h2><div id="acct-body"></div></section>
-          <section class="card" aria-labelledby="sup-h"><h2 id="sup-h">Help &amp; support</h2><div id="support-body"></div></section>
-          <a class="card cta-card" href="#plans"><span><b>Your plan</b><span class="muted small">Compare Basic ₹299 and Plus ₹399</span></span><span class="cta-arrow" aria-hidden="true">→</span></a>
-          <section class="card" aria-labelledby="cg-h"><div class="card-head"><h2 id="cg-h">Caregiver access</h2><span class="badge-plus">Plus</span></div><div id="cg-body"></div></section>
-          <section class="card" aria-labelledby="av-h">
-            <h2 id="av-h">Your avatar</h2>
-            <div class="avatar-mini"><div class="avatar-stage" id="avatar-stage"></div><div><p class="muted">Change your hair, clothes and MOMO's outfits in the wardrobe. Basics are free; special items cost points.</p><a class="btn btn-primary" href="#momo" id="btn-open-wardrobe">Open wardrobe</a></div></div>
-          </section>
-        </div>
-        <div class="col">
-          <form class="card prefs" onsubmit="return false" aria-labelledby="pref-h">
-            <h2 id="pref-h">Settings</h2>
+      <div class="acc-top"><h1 id="acc-title">Account</h1><a class="gear-btn" href="#settings" id="btn-settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 8.9 4.6 1.7 1.7 0 0 0 9.94 3.04V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87 1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Settings</span></a></div>
+      <div class="acc-simple">
+        <section class="card profile-card" aria-label="You">
+          <div class="avatar-mini"><div class="avatar-stage" id="avatar-stage"></div><div class="profile-text"><b id="profile-name"></b><span class="muted small" id="profile-plan"></span><a class="btn btn-ghost btn-sm" href="#momo" id="btn-open-wardrobe">👕 Wardrobe</a></div></div>
+        </section>
+        <section class="card" aria-labelledby="acct-h"><h2 id="acct-h">Your account</h2><div id="acct-body"></div></section>
+        <nav class="acc-links" aria-label="More">
+          <a class="acc-link" href="#plans"><span class="acc-ic" aria-hidden="true">💎</span><span><b>Your plan</b><span class="muted small">Basic ₹299 or Plus ₹399</span></span><span class="cta-arrow" aria-hidden="true">→</span></a>
+        </nav>
+        <section class="card" aria-labelledby="sup-h"><h2 id="sup-h">Help &amp; support</h2><div id="support-body"></div></section>
+        <p class="about-line"><button type="button" class="about-ver" id="about-ver">MOMENTUM · version 1.0</button><br><a href="#privacy" data-privacy class="small muted">Privacy and terms</a></p>
+      </div>
+
+      <div class="settings-panel" id="settings-panel" role="dialog" aria-modal="true" aria-labelledby="set-title" hidden>
+        <header class="set-head"><a class="btn btn-ghost btn-sm" href="#account" id="set-back">← Back</a><h1 id="set-title">Settings</h1><span></span></header>
+        <div class="set-body">
+          <form class="set-group prefs" onsubmit="return false" aria-labelledby="sg-rem">
+            <h2 id="sg-rem">🔔 Reminders</h2>
             <label class="pref"><span>Daily reminders<small>Notifications for task and dose times</small></span><input type="checkbox" class="switch" id="p-reminders"></label>
-            <label class="pref"><span>Show MOMO companion</span><input type="checkbox" class="switch" id="p-companion"></label>
+            <p class="muted small" id="notif-note" hidden></p>
+            <div class="pref" id="install-row" hidden><span>Install MOMENTUM<small>Add it to your home screen and use it offline</small></span><button class="btn btn-primary btn-sm" type="button" id="btn-install">Install</button></div>
+          </form>
+          <form class="set-group prefs" onsubmit="return false" aria-labelledby="sg-momo">
+            <h2 id="sg-momo">🐣 MOMO</h2>
+            <label class="pref"><span>Show MOMO on Today</span><input type="checkbox" class="switch" id="p-companion"></label>
             <label class="pref"><span>How chatty is MOMO?</span><select id="p-chat"><option value="quiet">Quiet</option><option value="normal">Normal</option><option value="chatty">Chatty</option></select></label>
             <label class="pref"><span>Cheeky humour<small>Off keeps MOMO purely sweet</small></span><input type="checkbox" class="switch" id="p-sass"></label>
             <label class="pref"><span>Gentle suggestions<small>MOMO points at your easiest next task</small></span><input type="checkbox" class="switch" id="p-sugg"></label>
             <label class="pref"><span>MOMO naps when left alone</span><input type="checkbox" class="switch" id="p-sleep"></label>
+          </form>
+          <form class="set-group prefs" onsubmit="return false" aria-labelledby="sg-look">
+            <h2 id="sg-look">🎨 Look and sound</h2>
+            <label class="pref"><span>Theme</span><select id="p-theme"><option value="system">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+            <label class="pref"><span>Text size<small>Make words bigger and easier to read</small></span><select id="p-text"><option value="1">Normal</option><option value="1.12">Large</option><option value="1.25">Extra large</option></select></label>
             <label class="pref"><span>Sound effects</span><input type="checkbox" class="switch" id="p-sound"></label>
             <label class="pref"><span>Volume</span><input type="range" id="p-volume" min="0" max="1" step="0.05"></label>
+            <label class="pref"><span>Glass look<small>See-through, light-catching surfaces</small></span><input type="checkbox" class="switch" id="p-glass"></label>
             <label class="pref"><span>Motion</span><select id="p-motion"><option value="system">Match my device</option><option value="full">Full animation</option><option value="reduce">Reduced</option></select></label>
-            <label class="pref"><span>Language · भाषा<small>Hindi covers the main screens</small></span><select id="p-lang"><option value="en">English</option><option value="hi">हिन्दी</option></select></label>
-            <div class="pref" id="install-row" hidden><span>Install MOMENTUM<small>Add it to your home screen and use it offline</small></span><button class="btn btn-primary btn-sm" type="button" id="btn-install">Install</button></div>
-            <p class="muted small" id="notif-note" hidden></p>
-            <label class="pref"><span>Text size<small>Make words bigger and easier to read</small></span><select id="p-text"><option value="1">Normal</option><option value="1.12">Large</option><option value="1.25">Extra large</option></select></label>
             <label class="pref" id="festive-row" hidden><span>Christmas theme<small>Snow, lights and festive colours</small></span><input type="checkbox" class="switch" id="p-festive"></label>
             <label class="pref" hidden><span>Snowfall</span><input type="checkbox" class="switch" id="p-snow"></label>
-            <label class="pref"><span>Glass look<small>See-through, light-catching surfaces</small></span><input type="checkbox" class="switch" id="p-glass"></label>
-            <label class="pref"><span>Theme</span><select id="p-theme"><option value="system">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+            <label class="pref"><span>Language · भाषा<small>Hindi covers the main screens</small></span><select id="p-lang"><option value="en">English</option><option value="hi">हिन्दी</option></select></label>
           </form>
-          <section class="card" aria-labelledby="study-h" id="study-card">
-            <h2 id="study-h">User testing mode</h2>
-            <div id="study-body"></div>
-          </section>
-          <section class="card" aria-labelledby="promise-h">
-            <h2 id="promise-h">Our promises</h2>
+          <section class="set-group" aria-labelledby="cg-h"><div class="card-head"><h2 id="cg-h">👪 Caregiver</h2><span class="badge-plus">Plus</span></div><div id="cg-body"></div></section>
+          <section class="set-group" aria-labelledby="promise-h">
+            <h2 id="promise-h">🤝 Our promises</h2>
             <ul class="bullets">
               <li>No guilt. Missed tasks move to tomorrow with no penalty, and points never go down for a missed dose.</li>
               <li>Medicines stay calm. MOMO never uses sadness or pressure about medicine, and points are capped to your schedule.</li>
               <li>Nothing decays while you're away.</li>
-              <li>Fixed point values and clear monthly limits. No lucky draws.</li>
+              <li>Fair points: every point is checked, with clear monthly limits.</li>
             </ul>
+          </section>
+          <section class="set-group" aria-labelledby="data-h">
+            <h2 id="data-h">🗂️ Your data</h2>
             <div class="row">
               <button class="btn btn-ghost" type="button" id="btn-clear-sample">Clear example data</button>
               <button class="btn btn-danger-ghost" type="button" id="btn-reset">Reset everything</button>
             </div>
             <div class="reset-confirm" id="reset-confirm" hidden><p>This clears all tasks, medicines, points and settings on this device.</p><div class="row"><button class="btn btn-danger" type="button" id="btn-reset-yes">Reset everything</button><button class="btn btn-ghost" type="button" id="btn-reset-no">Keep my data</button></div></div>
           </section>
-          <p class="about-line"><button type="button" class="about-ver" id="about-ver">MOMENTUM · version 1.0</button><br><a href="#privacy" data-privacy class="small muted">Privacy and terms</a></p>
+          <section class="set-group" aria-labelledby="study-h" id="study-card">
+            <h2 id="study-h">🧪 User testing mode</h2>
+            <div id="study-body"></div>
+          </section>
         </div>
       </div>
     </section>
@@ -358,6 +372,7 @@
 <script src="js/app/motion.js"></script>
 <script src="js/app/season.js"></script>
 <script src="js/app/sfx.js"></script>
+<script src="js/app/ledger.js"></script>
 <script src="js/app/support.js"></script>
 <script src="js/app/about.js"></script>
 <script src="js/app/care.js"></script>

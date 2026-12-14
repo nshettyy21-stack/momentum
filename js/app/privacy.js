@@ -12,6 +12,8 @@
       <li>Your points, rewards claimed, badges, avatar and app settings.</li>
       <li>If you add a caregiver: their name and phone number, and only with your consent.</li>
       <li>If you turn on phone notifications: a technical address for your device so reminders can reach it.</li>
+      <li>Proof photos you choose to add (a medicine strip, or a spot check). They are private to you and the admin team, never shared, and deleted after 30 days.</li>
+      <li>A record of every point you earn or spend, so rewards are fair. It includes when you ticked things.</li>
     </ul>
     <h3>Why</h3>
     <p>Only to run the app for you: show your day, send your reminders, keep your points and rewards, back up your progress and sync it across your devices.</p>
@@ -19,7 +21,7 @@
     <ul>
       <li>You.</li>
       <li>A small MOMENTUM support team, through an admin console, to help you and fix problems. Every change they make to your account is logged.</li>
-      <li>Your caregiver gets alerts about missed doses only if you turn that on.</li>
+      <li>Your caregiver gets alerts about missed doses only if you turn that on. If you send them a confirm link, they see today's and yesterday's medicine log (names and times) and can confirm doses. Nothing else.</li>
     </ul>
     <p>We don't sell your data and we don't show ads. We don't share it with reward partners: a reward code is all they see.</p>
     <h3>Where it's kept</h3>
@@ -28,7 +30,7 @@
     <ul>
       <li>Use MOMENTUM without an account. Nothing leaves your device.</li>
       <li>See and change your data in the app at any time.</li>
-      <li>Delete everything: Account → Delete my account data. It is removed from our servers straight away.</li>
+      <li>Delete everything: Account → Delete my account data. Your app data is removed from our servers straight away. Records of rewards you were paid are kept as long as the law requires for accounts and fraud checks.</li>
       <li>Turn notifications or caregiver alerts off whenever you like.</li>
       <li>Withdraw consent at any time by deleting your data. You can also ask us to correct or erase it, or raise a concern with the Data Protection Board of India.</li>
     </ul>
@@ -38,7 +40,8 @@
     <p>MOMENTUM helps you remember and keep going. It is not medical advice. Always follow your doctor's instructions about your medicines. Points are never given for extra doses.</p>
     <h3>Terms in short</h3>
     <ul>
-      <li>Plans: Basic ₹299 and Plus ₹399 a month. Points are worth 10 points = ₹1 in rewards, within the monthly limit of your plan.</li>
+      <li>Plans: Basic ₹299 and Plus ₹399 a month. Points are worth 10 points = ₹1 in rewards. Each month you can claim rewards worth up to half your plan's price (Basic ₹149, Plus ₹199).</li>
+      <li>Points are checked by MOMENTUM's servers. A reward can be claimed only with an account and verified points. Some tasks may ask for a quick photo, and medicine doses earn full points with a photo or a caregiver's confirmation.</li>
       <li>Points have no cash value outside the rewards in the app and can be adjusted if they were earned by mistake or misuse.</li>
       <li>Please keep your password private. You're responsible for activity on your account.</li>
     </ul>`;

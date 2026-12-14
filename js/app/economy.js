@@ -9,15 +9,18 @@
     TASK_POINTS: { s: 10, m: 20, l: 35 },       // small / medium / big effort
     DOSE_POINTS: 10,                            // per scheduled dose, once
     DAILY_TASK_LIMIT: 8,                        // tasks beyond this still count, but earn 0 points
+    payoutPct: 50,                              // rewards a month can be worth at most this % of the plan price (set in the admin console)
 
     PLANS: {
       basic: {
-        id: 'basic', name: 'Basic', price: 299, multiplier: 1, monthlyClaim: 200, premium: false, caregiver: false,
-        perks: ['Tasks, routines and medicine reminders', 'Points on every completed task and dose', 'Restaurant, café and grocery coupons', 'Claim up to ₹200 of rewards a month', 'MOMO companion and your avatar']
+        id: 'basic', name: 'Basic', price: 299, multiplier: 1, premium: false, caregiver: false,
+        get monthlyClaim() { return Math.floor(this.price * E.payoutPct / 100); },
+        get perks() { return ['Tasks, routines and medicine reminders', 'Points on every completed task and dose', 'Restaurant, café and grocery coupons', `Claim up to ₹${this.monthlyClaim} of rewards a month`, 'MOMO companion and your avatar']; }
       },
       plus: {
-        id: 'plus', name: 'Plus', price: 399, multiplier: 1.5, monthlyClaim: 600, premium: true, caregiver: true,
-        perks: ['Everything in Basic', '1.5x points on every task and dose', 'Google Pay cashback and premium restaurant partners', 'Claim up to ₹600 of rewards a month', 'Caregiver access with missed-dose alerts']
+        id: 'plus', name: 'Plus', price: 399, multiplier: 1.5, premium: true, caregiver: true,
+        get monthlyClaim() { return Math.floor(this.price * E.payoutPct / 100); },
+        get perks() { return ['Everything in Basic', '1.5x points on every task and dose', 'Google Pay cashback and premium restaurant partners', `Claim up to ₹${this.monthlyClaim} of rewards a month`, 'Caregiver access with missed-dose alerts']; }
       }
     },
 
@@ -46,17 +49,22 @@
 
     /** Medicine safeguard: a dose earns only if it's on a schedule set before today,
         the medicine isn't paused, and it hasn't been logged yet. Extra doses can't exist. */
-    dosePoints(med) {
+    dosePoints(med, verified) {
       if (med.paused) return 0;
       if (med.addedOn >= U.today()) return 0;
-      return Math.round(E.DOSE_POINTS * E.plan.multiplier);
+      // with an account, a plain tick earns half; a photo or the caregiver confirming earns the rest
+      const full = Math.round(E.DOSE_POINTS * E.plan.multiplier);
+      return M.Ledger && M.Ledger.on && !verified ? Math.round(E.DOSE_POINTS / 2 * E.plan.multiplier) : full;
     },
 
     claimedThisMonth() {
+      const L = M.Ledger && M.Ledger.on && M.Ledger.last;
+      if (L) return Number(L.claimed_inr) || 0;
       const m = U.monthKey();
       return M.Store.state.redemptions.filter(r => r.month === m).reduce((s, r) => s + (r.value || 0), 0);
     },
-    claimLeft() { return Math.max(0, E.plan.monthlyClaim - E.claimedThisMonth()); },
+    claimCap() { const L = M.Ledger && M.Ledger.on && M.Ledger.last; return L ? Number(L.cap_inr) : E.plan.monthlyClaim; },
+    claimLeft() { return Math.max(0, E.claimCap() - E.claimedThisMonth()); },
 
     tasksForToday() {
       const today = U.today(), wd = new Date().getDay();

@@ -32,6 +32,10 @@ Admin console → **Setup** → copy the One-time SQL → Supabase → SQL Edito
 - the admin team table with roles; whoever is admin today stays the owner
 - the settings table that switches Christmas on
 
+It also switches on **verified points**: the points ledger, timers, the reward list, the private `momentum-proof` photo bucket, caregiver confirm links, and a one-time opening balance (up to 1,500) for existing accounts.
+
+Also **redeploy the `momentum-push` function** with the new code from Setup → Copy function code. It now deletes proof photos after 30 days.
+
 Then:
 - **Admin team:** add helpers there. They sign up on the console with that email.
 - **Settings:** turn on Christmas.
