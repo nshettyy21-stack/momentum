@@ -190,6 +190,21 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
     await p.context().close();
   }
 
+  // ---- Liquid Glass finish
+  {
+    const p = await open();
+    ok('Glass look is on by default', await p.evaluate(() => document.documentElement.classList.contains('glass') && getComputedStyle(document.querySelector('.card')).backdropFilter.includes('blur')));
+    await p.evaluate(() => { location.hash = '#account'; }); await p.waitForTimeout(200);
+    await p.click('#p-glass'); await p.waitForTimeout(150);
+    ok('Glass look can be turned off', await p.evaluate(() => !document.documentElement.classList.contains('glass') && Momentum.Store.state.settings.glass === false));
+    await p.reload(); await p.waitForFunction(() => window.Momentum && Momentum.Today && Momentum.Today.brain);
+    ok('Glass choice is remembered (no flash on load)', await p.evaluate(() => !document.documentElement.classList.contains('glass')));
+    const q = await open({ reducedMotion: 'reduce' });
+    await q.emulateMedia({ forcedColors: 'none' });
+    ok('No console errors (glass)', p.errors.length === 0 && q.errors.length === 0, p.errors.concat(q.errors).slice(0, 3).join(' | '));
+    await p.context().close(); await q.context().close();
+  }
+
   // ---- installable app
   {
     const p = await open();

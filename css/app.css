@@ -563,3 +563,6 @@ body:has(.scratch-bg) .toasts { top: calc(12px + env(safe-area-inset-top, 0px));
 .consent { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.4; margin: 4px 0 8px; }
 .consent input { margin-top: 2px; width: 18px; height: 18px; flex: none; accent-color: var(--accent, #6BA539); }
 .onboard:not([hidden]) ~ .sheet-backdrop, body:has(.onboard:not([hidden])) .sheet-backdrop { z-index: 110; }
+/* dark mode: the next-step card is light, so its label needs a deeper green to stay readable */
+:root[data-theme="dark"] .nudge-card h2 { color: #3E6E10; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .nudge-card h2 { color: #3E6E10; } }

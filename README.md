@@ -97,6 +97,7 @@ Locked items can be tried on before buying.
 - **Home-screen shortcuts:** long-press the app icon for Add a task, Today, MOMO and Rewards.
 - **Announcements:** admins can post a banner on everyone's Today screen, and also send it as a phone notification.
 - **Phone notifications** (like any real reminder app): dose and task reminders at their time, plus an 8 pm "keep your streak" nudge, even when the app is closed. See DEPLOY.md.
+- **Liquid Glass finish** (like Apple's 2025 design): see-through, blurred surfaces over soft moving colour, a floating glass tab bar, glossy buttons and a highlight that follows the pointer. Account → Glass look turns it off; it also switches off when the phone asks for reduced transparency.
 - **Privacy and terms:** a plain-language page, and sign-up asks for consent.
 
 ## Accounts and admin

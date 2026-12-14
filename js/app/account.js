@@ -113,7 +113,7 @@
         const v = kind === 'check' ? el.checked : kind === 'range' ? parseFloat(el.value) : el.value;
         M.Store.update(st => { st.settings[key] = v; });
         if (key === 'motion') applyMotion();
-        if (key === 'theme') applyTheme();
+        if (key === 'theme' || key === 'glass') applyTheme();
         if (key === 'companion') M.Today.applyCompanion();
         if (key === 'sound' || key === 'volume') { M.Sound.play('boop'); M.bus.emit('sound'); }
       });
@@ -128,6 +128,7 @@
     bind('p-reminders', 'reminders', 'check');
     bind('p-motion', 'motion');
     bind('p-theme', 'theme');
+    bind('p-glass', 'glass', 'check');
     $('btn-clear-sample').addEventListener('click', () => {
       M.Store.clearSample(); M.UI.toast('Example data cleared. Add your first task!');
       location.hash = '#tasks';

@@ -1,0 +1,187 @@
+/* "Liquid Glass" finish, inspired by Apple's 2025 design language.
+   Translucent, blurred surfaces that pick up the colours behind them, a bright rim of light on top,
+   soft depth underneath, a floating capsule tab bar and springy presses.
+   Everything is scoped to :root.glass (Account → Glass look). It switches itself off when the device asks
+   for reduced transparency, and falls back to frosted solids where backdrop blur isn't supported. */
+
+:root.glass {
+  --glass: rgba(255, 255, 255, .56);
+  --glass-strong: rgba(255, 255, 255, .74);
+  --glass-soft: rgba(255, 255, 255, .34);
+  --glass-rim: rgba(255, 255, 255, .85);
+  --glass-edge: rgba(255, 255, 255, .55);
+  --glass-shade: rgba(22, 28, 18, .08);
+  --glass-blur: blur(22px) saturate(185%);
+  --glass-shadow: 0 1px 1px rgba(22,28,18,.04), 0 10px 30px -6px rgba(22,28,18,.16);
+  --glass-hi: inset 0 1px 0 0 var(--glass-rim), inset 0 -1px 0 0 rgba(255,255,255,.22), inset 0 0 0 1px var(--glass-edge);
+  --blob-1: rgba(168, 227, 75, .85);
+  --blob-2: rgba(91, 111, 224, .55);
+  --blob-3: rgba(245, 190, 46, .60);
+  --blob-4: rgba(190, 110, 230, .45);
+  --surface-2: rgba(255,255,255,.42);
+}
+@media (prefers-color-scheme: dark) {
+  :root.glass:not([data-theme="light"]) {
+    --glass: rgba(30, 38, 26, .52); --glass-strong: rgba(26, 33, 23, .76); --glass-soft: rgba(40, 50, 36, .34);
+    --glass-rim: rgba(255,255,255,.22); --glass-edge: rgba(255,255,255,.10); --glass-shade: rgba(0,0,0,.3);
+    --glass-shadow: 0 1px 1px rgba(0,0,0,.25), 0 14px 36px -8px rgba(0,0,0,.6);
+    --blob-1: rgba(120, 190, 40, .50); --blob-2: rgba(90, 110, 255, .46); --blob-3: rgba(230, 160, 40, .32); --blob-4: rgba(170, 100, 255, .40);
+    --surface-2: rgba(255,255,255,.07);
+  }
+}
+:root.glass[data-theme="dark"] {
+  --glass: rgba(30, 38, 26, .52); --glass-strong: rgba(26, 33, 23, .76); --glass-soft: rgba(40, 50, 36, .34);
+  --glass-rim: rgba(255,255,255,.22); --glass-edge: rgba(255,255,255,.10); --glass-shade: rgba(0,0,0,.3);
+  --glass-shadow: 0 1px 1px rgba(0,0,0,.25), 0 14px 36px -8px rgba(0,0,0,.6);
+  --blob-1: rgba(120, 190, 40, .50); --blob-2: rgba(90, 110, 255, .46); --blob-3: rgba(230, 160, 40, .32); --blob-4: rgba(170, 100, 255, .40);
+  --surface-2: rgba(255,255,255,.07);
+}
+
+/* ---------- the light behind the glass ---------- */
+:root.glass body { background: var(--bg); }
+:root.glass body::after {
+  content: ""; position: fixed; inset: -20vmax; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(38vmax 34vmax at 12% 8%, var(--blob-1), transparent 70%),
+    radial-gradient(34vmax 30vmax at 92% 18%, var(--blob-2), transparent 70%),
+    radial-gradient(30vmax 28vmax at 78% 88%, var(--blob-3), transparent 70%),
+    radial-gradient(36vmax 32vmax at 6% 82%, var(--blob-4), transparent 70%);
+  filter: blur(10px);
+  animation: glass-drift 38s ease-in-out infinite alternate;
+}
+@keyframes glass-drift {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  50% { transform: translate3d(3vmax, -2vmax, 0) rotate(8deg) scale(1.05); }
+  100% { transform: translate3d(-2vmax, 2vmax, 0) rotate(-6deg) scale(1.02); }
+}
+:root.glass body::before { background: transparent; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+
+/* ---------- the glass material ---------- */
+:root.glass .card,
+:root.glass .points-pill,
+:root.glass .sheet,
+:root.glass .tabs,
+:root.glass .chip:not([aria-pressed="true"]),
+:root.glass .dress-item,
+:root.glass .reward,
+:root.glass .plan {
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-hi), var(--glass-shadow);
+  border-color: transparent;
+}
+/* the selected chip is dark tinted glass */
+:root.glass .chip[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 86%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 4px 12px -4px var(--glass-shade); }
+
+/* tinted glass: keeps each card's own colour */
+:root.glass .nudge-card {
+  background: color-mix(in srgb, var(--ink) 82%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(255,255,255,.08), var(--glass-shadow);
+}
+:root.glass .nudge-card::after { opacity: .18; }
+:root.glass .plan-plus { background: linear-gradient(180deg, color-mix(in srgb, var(--plus-soft) 80%, transparent), var(--glass) 60%); }
+:root.glass .sample-note, :root.glass .announce {
+  background: color-mix(in srgb, var(--plus-soft) 70%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-edge);
+}
+:root.glass .study-panel { background: color-mix(in srgb, var(--ink) 86%, transparent); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+
+/* light that follows your finger or pointer across a card, like a reflection on glass */
+:root.glass .card { position: relative; isolation: isolate; border-radius: 26px; }
+:root.glass .card::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  background:
+    radial-gradient(120% 70% at var(--mx, 20%) var(--my, -10%), rgba(255,255,255,.55), transparent 55%),
+    linear-gradient(180deg, rgba(255,255,255,.28), transparent 38%);
+  opacity: .75; transition: opacity .3s;
+}
+@media (prefers-color-scheme: dark) { :root.glass:not([data-theme="light"]) .card::after { opacity: .22; } }
+:root.glass[data-theme="dark"] .card::after { opacity: .22; }
+
+/* top bar: clear glass that blurs the page scrolling underneath */
+:root.glass .topbar {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 82%, transparent) 40%, color-mix(in srgb, var(--bg) 30%, transparent));
+  -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%);
+  margin-inline: -16px; padding-inline: 16px;
+  -webkit-mask-image: linear-gradient(180deg, #000 75%, transparent); mask-image: linear-gradient(180deg, #000 75%, transparent);
+}
+@media (min-width: 641px) {
+  /* on bigger screens the header floats as a glass capsule */
+  :root.glass .topbar {
+    top: calc(8px + env(safe-area-inset-top, 0px)); margin: 8px 0 10px; padding: 8px 10px 8px 16px; border-radius: 999px;
+    background: var(--glass); box-shadow: var(--glass-hi), var(--glass-shadow);
+    -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    -webkit-mask-image: none; mask-image: none;
+  }
+}
+:root.glass .plan-badge { background: var(--glass-soft); box-shadow: var(--glass-hi); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+
+/* tabs: a glass capsule with a brighter "lens" under the current tab */
+:root.glass .tabs { border-radius: 999px; padding: 5px; }
+:root.glass .tab { border-radius: 999px; transition: background .35s cubic-bezier(.3,1.4,.5,1), transform .25s cubic-bezier(.3,1.6,.5,1), color .2s; }
+:root.glass .tab[aria-selected="true"] {
+  background: var(--glass-strong);
+  box-shadow: inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-edge), 0 4px 14px -4px var(--glass-shade);
+}
+:root.glass .tab:active { transform: scale(.92); }
+@media (max-width: 640px) {
+  /* floating tab bar, lifted off the bottom edge */
+  :root.glass .tabs {
+    left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    border-radius: 30px; padding: 6px;
+    box-shadow: var(--glass-hi), 0 12px 36px -8px rgba(22,28,18,.28);
+  }
+  :root.glass .tab { border-radius: 24px; }
+  :root.glass .tab[aria-selected="true"] { background: var(--glass-strong); }
+  :root.glass .app { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+  :root.glass .toasts { bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* buttons: liquid, with a highlight on top and a squish when pressed */
+:root.glass .btn { transition: transform .28s cubic-bezier(.3,1.7,.5,1), background .2s, box-shadow .2s; }
+:root.glass .btn:active { transform: scale(.94); }
+:root.glass .btn-primary {
+  background: linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,0) 55%), var(--lime);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.75), inset 0 -2px 6px rgba(60,110,10,.18), 0 6px 16px -6px rgba(94,158,26,.55);
+}
+:root.glass .btn-ghost {
+  background: var(--glass-soft);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-hi);
+}
+:root.glass .btn-ghost:hover { background: var(--glass); }
+
+/* sheets and pop-ups float on a softly blurred page */
+:root.glass .sheet-backdrop { background: rgba(10,14,8,.18); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+:root.glass .sheet { background: var(--glass-strong); border-radius: 30px; }
+:root.glass .sheet-option { background: var(--glass-soft); border-color: var(--glass-edge); }
+:root.glass .scratch-bg { background: rgba(10,14,8,.25); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+:root.glass .scratch-box { background: var(--glass-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-hi), var(--glass-shadow); border-radius: 30px; }
+
+/* toasts: dark glass pills */
+:root.glass .toast {
+  background: rgba(22,28,18,.62); color: #F4F7EE;
+  -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 10px 28px -8px rgba(0,0,0,.45); border-radius: 999px;
+}
+:root.glass .toast.coin { background: linear-gradient(180deg, rgba(255,255,255,.4), transparent 60%), rgba(245,190,46,.88); color: #3A2A00; }
+
+/* inner panels inside cards become clear glass, not grey */
+:root.glass .switch { box-shadow: inset 0 1px 2px rgba(0,0,0,.12); }
+:root.glass input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), :root.glass select, :root.glass textarea {
+  background-color: var(--glass-soft); border-color: var(--glass-edge);
+}
+
+/* ---------- respect the device ---------- */
+@media (prefers-reduced-motion: reduce) { :root.glass body::after { animation: none; } :root.glass .tab, :root.glass .btn { transition: none; } }
+:root.glass.reduce-motion body::after { animation: none; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root.glass { --glass: rgba(255,255,255,.9); --glass-strong: rgba(255,255,255,.96); --glass-soft: rgba(255,255,255,.7); }
+}
+@media (prefers-contrast: more) {
+  :root.glass { --glass: var(--surface); --glass-strong: var(--surface); --glass-soft: var(--surface-2); }
+  :root.glass body::after { opacity: .4; }
+}
+@media print { :root.glass body::after { display: none; } }

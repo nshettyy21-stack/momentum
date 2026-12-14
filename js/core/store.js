@@ -88,7 +88,7 @@
     closet: { owned: [] },
     onboarded: false,
     wardrobe: { owned: [], equipped: {} },
-    settings: { companion: true, sound: true, volume: 0.5, motion: 'system', chattiness: 'normal', sass: true, suggestions: true, reminders: true, theme: 'system', wander: false, autoSleep: true, language: 'en' },
+    settings: { companion: true, sound: true, volume: 0.5, motion: 'system', chattiness: 'normal', sass: true, suggestions: true, reminders: true, theme: 'system', glass: true, wander: false, autoSleep: true, language: 'en' },
     lastVisit: null,
     adminRev: 0,
     habits: { freezes: 0, badges: {}, refillWarned: {} }

@@ -25,6 +25,21 @@
     const t = S().theme;
     if (t === 'system') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', t);
+    let reduce = false; try { reduce = matchMedia('(prefers-reduced-transparency: reduce)').matches; } catch (e) { /* old browser */ }
+    document.documentElement.classList.toggle('glass', S().glass !== false && !reduce);
+  }
+
+  /* Liquid glass: the highlight on a card follows the pointer, like light moving across glass. */
+  function glassLight() {
+    if (!window.matchMedia || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    let raf = 0, card = null, x = 0, y = 0;
+    document.addEventListener('pointermove', e => {
+      const c = e.target.closest && e.target.closest('.card');
+      if (card && card !== c) { card.style.removeProperty('--mx'); card.style.removeProperty('--my'); }
+      card = c; if (!card || !document.documentElement.classList.contains('glass')) return;
+      x = e.clientX; y = e.clientY;
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (!card) return; const r = card.getBoundingClientRect(); card.style.setProperty('--mx', ((x - r.left) / r.width * 100).toFixed(1) + '%'); card.style.setProperty('--my', ((y - r.top) / r.height * 100 - 30).toFixed(1) + '%'); });
+    }, { passive: true });
   }
 
   function show(view) {
@@ -50,7 +65,7 @@
   function syncSound() { $('btn-sound').setAttribute('aria-pressed', String(!!S().sound)); $('p-sound').checked = !!S().sound; }
 
   function boot() {
-    applyTheme();
+    applyTheme(); glassLight();
     M.Today.init();
     M.Manage.init();
     M.Rewards.init();
