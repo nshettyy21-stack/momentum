@@ -41,9 +41,12 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await app.click('#ob-acct-btn');
     ok('Sign-up asks for consent to the privacy notice', /agree to the privacy notice/.test(await app.textContent('#ob-err')));
     await app.click('.consent a[data-privacy]');
-    await app.waitForSelector('#sheet .privacy');
-    ok('Privacy notice opens from sign-up, on top', /Who can see it/.test(await app.textContent('#sheet')) && /Delete my account data/.test(await app.textContent('#sheet')) && await app.evaluate(() => { const r = document.querySelector('#sheet .privacy').getBoundingClientRect(); return !!document.elementFromPoint(r.left + 20, r.top + 20).closest('#sheet'); }));
-    await app.evaluate(() => Momentum.UI.closeSheet());
+    await app.waitForSelector('#privacy-page:not([hidden])');
+    ok('Privacy notice opens from sign-up as a full page, on top', /Who can see it/.test(await app.textContent('#privacy-page')) && /Delete my account data/.test(await app.textContent('#privacy-page')) && await app.evaluate(() => { const r = document.querySelector('#privacy-page .privacy').getBoundingClientRect(); return !!document.elementFromPoint(r.left + 20, r.top + 20).closest('#privacy-page'); }));
+    const pps = await app.evaluate(() => { const p = document.getElementById('privacy-page'); p.scrollTop = 99999; return { scrolled: p.scrollTop > 200, head: document.elementFromPoint(innerWidth / 2, 20).closest('.pp-head') !== null }; });
+    ok('The privacy page scrolls, and Back stays visible', pps.scrolled && pps.head, JSON.stringify(pps));
+    await app.click('.pp-head [aria-label="Close"]'); await app.waitForSelector('#privacy-page', { state: 'hidden' });
+    ok('Closing the privacy page goes back to sign-up', await app.isVisible('#ob-consent'));
     await app.check('#ob-consent');
     await app.fill('#ob-pass', 'short'); await app.click('#ob-acct-btn');
     ok('Short password is rejected', /8 characters/.test(await app.textContent('#ob-err')));
@@ -201,6 +204,26 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await app.fill('#sup-text', 'Thank you!'); await app.click('#sup-reply');
     await adm.waitForFunction(() => /Thank you!/.test(document.getElementById('thread').textContent), null, { timeout: 9000 });
     ok('The user\'s answer shows up live for the admin', true);
+    // introduce myself: the name only appears when this button is pressed
+    adm.once('dialog', dlg => dlg.accept('Sam'));
+    await adm.click('[data-q="intro"]'); await adm.waitForTimeout(400);
+    ok('"Introduce myself" asks for a name once, then types the intro', /Hi Priya, I'm Sam from the MOMENTUM team/.test(await adm.inputValue('#reply-text')), await adm.inputValue('#reply-text'));
+    await adm.fill('#reply-text', '');
+    const before = (await db(adm)).tables.momentum_ticket_msgs.length;
+    ok('Quick replies type into the box without sending', (await db(adm)).tables.momentum_ticket_msgs.length === before);
+    adm.once('dialog', dlg => dlg.accept());
+    await adm.click('#sup-bye'); await adm.waitForSelector('.solved-banner');
+    d = await db(adm);
+    ok('"Close with a goodbye" sends the goodbye and solves the ticket', d.tables.momentum_tickets[0].status === 'closed' && d.tables.momentum_tickets[0].solved_by === 'admin@test.dev' && /hope we were able to help/.test(d.tables.momentum_ticket_msgs[d.tables.momentum_ticket_msgs.length - 1].body) && d.tables.momentum_admin_log.some(a => a.action === 'support.solved'));
+    ok('A solved ticket shows a big banner: writing will reopen the chat', /If you send a message, the chat will reopen/.test(await adm.textContent('.solved-banner')) && /Send & reopen/.test(await adm.textContent('#reply button')));
+    await shot(adm, 'admin-ticket-solved');
+    await app.waitForSelector('.sup-solved', { timeout: 9000 });
+    ok('The user sees "This chat is solved" and how to reopen it', /Just write below and this chat will reopen/.test(await app.textContent('.sup-solved')) && /Reopen/.test(await app.textContent('#sup-reply')));
+    await app.click('.sup-solved [data-rate="1"]'); await app.waitForTimeout(300);
+    ok('The user can rate the help 👍', (await db(app)).tables.momentum_tickets[0].rating === 1 && /Thanks for your feedback/.test(await app.textContent('.sup-solved')));
+    await shot(app, 'app-ticket-solved');
+    await app.fill('#sup-text', 'One more thing!'); await app.click('#sup-reply'); await app.waitForTimeout(500);
+    ok('Writing in a solved chat reopens it', (await db(app)).tables.momentum_tickets[0].status === 'open');
     await adm.click('#sup-toggle'); await adm.waitForTimeout(300);
     d = await db(adm);
     ok('Solving a ticket records who solved it', d.tables.momentum_tickets[0].status === 'closed' && d.tables.momentum_tickets[0].solved_by === 'admin@test.dev' && d.tables.momentum_admin_log.some(a => a.action === 'support.solved'));
@@ -222,9 +245,9 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await sp.goto(BASE + '/admin/#/users'); await sp.waitForTimeout(300);
     ok('A support agent can\'t open other pages', /#\/support/.test(sp.url()));
     await sp.fill('#cmd', 'points priya 5'); await sp.press('#cmd', 'Enter');
-    ok('A support agent can\'t use admin commands', /Support agents can use/.test(await sp.textContent('#term-out')));
-    const leak = await sp.evaluate(async () => { const c = window.supabase.createClient('x', 'y', { auth: { storageKey: 'momentum.admin.auth' } }); const u = await c.from('momentum_users').select('*'); const up = await c.from('momentum_users').update({ points: 1 }).eq('email', 'priya@test.dev'); return { n: (u.data || []).length, upErr: !!up.error }; });
-    ok('A support agent can\'t read or change user data', leak.n === 0 && leak.upErr, JSON.stringify(leak));
+    ok('A support agent can\'t use admin commands', /Your role can't use/.test(await sp.textContent('#term-out')));
+    const leak = await sp.evaluate(async () => { const c = window.supabase.createClient('x', 'y', { auth: { storageKey: 'momentum.admin.auth' } }); const u = await c.from('momentum_users').select('*'); const up = await c.from('momentum_users').update({ points: 1 }).eq('email', 'priya@test.dev'); const after = JSON.parse(localStorage.getItem('mockdb')).tables.momentum_users.find(x => x.email === 'priya@test.dev'); return { n: (u.data || []).length, unchanged: after.points !== 1 }; });
+    ok('A support agent can\'t read or change user data', leak.n === 0 && leak.unchanged, JSON.stringify(leak));
     await sp.waitForSelector('[data-f="all"]'); await sp.click('[data-f="all"]'); await sp.click('tr[data-t]'); await sp.waitForSelector('#thread .msg');
     await sp.fill('#reply-text', 'Following up: all good now?'); await sp.press('#reply-text', 'Enter'); await sp.waitForTimeout(300);
     await shot(sp, 'admin-support-agent');
@@ -234,9 +257,71 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await adm.click('a.nav[href="#/support"]'); await adm.click('a.nav[href="#/team"]'); await adm.waitForSelector('tr[data-email="helper@test.dev"]');
     const hrow = await adm.$$eval('tr[data-email="helper@test.dev"] td', tds => tds.map(t => t.textContent.trim()));
     const arow = await adm.$$eval('tr[data-email="admin@test.dev"] td', tds => tds.map(t => t.textContent.trim()));
-    ok('Team page counts each person\'s replies, solved tickets and logins', hrow[3] === '1' && hrow[5] === '1' && arow[2] === '1' && arow[3] === '1', hrow.join('|') + ' / ' + arow.join('|'));
+    ok('Team page counts each person\'s replies, solved tickets and logins', hrow[3] === '1' && hrow[5] === '1' && arow[2] === '2' && arow[3] === '2', hrow.join('|') + ' / ' + arow.join('|'));
     ok('Team activity shows who logged in', /helper@test\.dev logged in/.test(await adm.textContent('.feed')));
     await shot(adm, 'admin-team');
+
+    /* ---------- custom roles: view/edit per area, masked details, approvals ---------- */
+    await adm.click('#role-new'); await adm.waitForSelector('.modal .perm-grid');
+    await adm.fill('.modal input[name="rname"]', 'Viewer');
+    for (const [a, n] of [['support', 1], ['users', 1], ['points', 1]]) await adm.click(`.modal input[name="p-${a}"][value="${n}"] + span`);
+    await shot(adm, 'admin-role-editor');
+    await adm.click('.modal button[type="submit"]'); await adm.waitForSelector('.modal-bg', { state: 'detached' });
+    d = await db(adm);
+    const viewer = d.tables.momentum_roles.find(r => r.name === 'Viewer');
+    ok('Admin creates a custom role with view/edit per area', viewer && viewer.perms.support === 1 && viewer.perms.users === 1 && viewer.perms.health === 0 && viewer.perms.points === 1 && d.tables.momentum_admin_log.some(a => a.action === 'role.created'));
+    await adm.fill('#team-add [name=email]', 'vee@test.dev'); await adm.fill('#team-add [name=name]', 'Vee'); await adm.selectOption('#team-add [name=role]', viewer.id);
+    await adm.click('#team-add button[type=submit]'); await adm.waitForSelector('tr[data-email="vee@test.dev"]');
+    await shot(adm, 'admin-team-roles');
+    // a "Points lead" who can change points but not the team, added straight into the database
+    await adm.evaluate(() => { const d = JSON.parse(localStorage.getItem('mockdb')); d.tables.momentum_roles.push({ id: 'lead', name: 'Points lead', perms: { users: 2, health: 1, points: 2 }, builtin: false }); d.tables.momentum_admins.push({ email: 'lee@test.dev', name: 'Lee', role: 'lead', active: true, owner: false }); localStorage.setItem('mockdb', JSON.stringify(d)); });
+
+    const loginAs = async (email, pass) => {
+      const c = await b.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block' }); c.setDefaultTimeout(10000);
+      const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message));
+      await p.goto(BASE + '/admin/'); await p.evaluate(x => localStorage.setItem('mockdb', x), JSON.stringify(await db(adm))); await p.reload();
+      await p.click('#l-switch'); await p.fill('#l-email', email); await p.fill('#l-pass', pass); await p.click('#l-btn');
+      await p.waitForSelector('.crumbs'); await p.waitForTimeout(400);
+      return p;
+    };
+    const vp = await loginAs('vee@test.dev', 'veepass123');
+    const vnav = await vp.$$eval('.side .nav', ns => ns.filter(n => n.offsetParent).map(n => n.getAttribute('href').slice(2)));
+    ok('The Viewer only sees the areas their role allows', vnav.includes('users') && vnav.includes('support') && vnav.includes('safety') && !vnav.includes('medicines') && !vnav.includes('team') && !vnav.includes('settings') && !vnav.includes('news') && !vnav.includes('audit'), vnav.join());
+    await vp.goto(BASE + '/admin/#/users'); await vp.waitForSelector('tr.click[data-id]');
+    ok('View-only: emails are masked', /p\*\*\*\*@test\.dev/.test(await vp.textContent('.main')) && !/priya@test\.dev/.test(await vp.textContent('.main')));
+    await vp.click('tr.click[data-id]'); await vp.waitForSelector('.u-head');
+    const vtabs = await vp.$$eval('.tabs .tab', ts => ts.map(t => t.dataset.tab));
+    ok('Without health access there\'s no medicines tab and no medicine data', !vtabs.includes('meds') && !vtabs.includes('log') && (await vp.evaluate(() => document.querySelector('.kv').textContent)).includes('Medicines0'), vtabs.join());
+    ok('View-only: no edit buttons', !(await vp.$('[data-act="points"]')) && !(await vp.$('[data-act="plan"]')) && !(await vp.$('[data-act="delete"]')));
+    await vp.click('#reveal'); await vp.waitForFunction(() => /priya@test\.dev/.test(document.querySelector('.u-head').textContent));
+    ok('Reveal shows the real email and is logged', (await db(vp)).tables.momentum_admin_log.some(a => a.action === 'reveal' && a.admin_email === 'vee@test.dev'));
+    await shot(vp, 'admin-viewer-user');
+    await vp.goto(BASE + '/admin/#/support'); await vp.waitForSelector('[data-f="all"]'); await vp.click('[data-f="all"]'); await vp.click('tr[data-t]'); await vp.waitForSelector('#thread .msg');
+    ok('Support view-only: can read the chat but not reply', !(await vp.$('#reply')) && /View only/.test(await vp.textContent('.sup-card')));
+    const vleak = await vp.evaluate(async () => { const c = window.supabase.createClient('x', 'y', { auth: { storageKey: 'momentum.admin.auth' } }); const u = await c.from('momentum_users').select('*'); const pts = await c.from('momentum_points').insert({ user_id: 'x', day: '2026-01-01', kind: 'admin', ref: 'hack', label: 'hack', pts: 50 }); const role = await c.from('momentum_roles').insert({ id: 'mine', name: 'Mine', perms: { team: 2 } }); return { users: (u.data || []).length, pts: !!pts.error, role: !!role.error }; });
+    ok('The database refuses a viewer reading raw users, adding points or making roles', vleak.users === 0 && vleak.pts && vleak.role, JSON.stringify(vleak));
+    await vp.context().close();
+
+    const lp = await loginAs('lee@test.dev', 'leepass123');
+    await lp.goto(BASE + '/admin/#/users'); await lp.waitForSelector('tr.click[data-id]'); await lp.click('tr.click[data-id]'); await lp.waitForSelector('[data-act="points"]');
+    await lp.click('[data-act="points"]'); await lp.fill('.modal input[name="n"]', '5000'); await lp.fill('.modal input[name="why"]', 'Goodwill'); await lp.click('.modal button[type="submit"]');
+    await lp.waitForSelector('.modal-bg', { state: 'detached' }); await lp.waitForTimeout(300);
+    d = await db(lp);
+    ok('A big point change becomes an approval request instead', d.tables.momentum_approvals.length === 1 && d.tables.momentum_approvals[0].status === 'pending' && !d.tables.momentum_points.some(r => r.pts === 5000));
+    await lp.goto(BASE + '/admin/#/approvals'); await lp.waitForSelector('tr[data-ap]');
+    ok('You can\'t approve your own request', !(await lp.$('tr[data-ap] [data-ok]')) && /waiting for someone else/.test(await lp.textContent('tr[data-ap]')));
+    await adm.evaluate(x => localStorage.setItem('mockdb', x), JSON.stringify(d));
+    await lp.context().close();
+    await adm.click('#refresh'); await adm.waitForTimeout(300);
+    ok('Pending approvals show a badge', (await adm.textContent('#n-approvals')) === '1');
+    await adm.click('a.nav[href="#/approvals"]'); await adm.waitForSelector('tr[data-ap] [data-ok]');
+    adm.once('dialog', dlg => dlg.accept());
+    await adm.click('tr[data-ap] [data-ok]'); await adm.waitForSelector('.pill.ok:has-text("approved")');
+    d = await db(adm);
+    ok('A second admin approves, and only then are the points added', d.tables.momentum_approvals[0].status === 'approved' && d.tables.momentum_points.some(r => r.pts === 5000 && r.meta.approved_by === 'admin@test.dev') && d.tables.momentum_admin_log.some(a => a.action === 'approval.approved'));
+    await shot(adm, 'admin-approvals');
+    d.tables.momentum_points.filter(r => /^admin:approval:/.test(r.ref)).forEach(r => { r.status = 'void'; }); // keep the later points tests independent
+    await adm.evaluate(x => localStorage.setItem('mockdb', x), JSON.stringify(d)); await app.evaluate(x => localStorage.setItem('mockdb', x), JSON.stringify(d));
 
     /* ---------- Christmas, switched on from the admin ---------- */
     await adm.click('a.nav[href="#/settings"]'); await adm.waitForSelector('#season-form');

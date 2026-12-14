@@ -45,12 +45,30 @@
       <li>Points have no cash value outside the rewards in the app and can be adjusted if they were earned by mistake or misuse.</li>
       <li>Please keep your password private. You're responsible for activity on your account.</li>
     </ul>`;
+  /* A full-screen page with a Back button and its own scrolling (works on top of sign-up too). */
+  let lastFocus = null;
+  function close() {
+    const p = document.getElementById('privacy-page'); if (!p || p.hidden) return;
+    p.hidden = true; document.body.classList.remove('privacy-open');
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
   function open() {
-    const n = document.createElement('div'); n.className = 'privacy'; n.innerHTML = HTML;
-    M.UI.sheet('Privacy and terms', { node: n });
+    lastFocus = document.activeElement;
+    let p = document.getElementById('privacy-page');
+    if (!p) {
+      p = document.createElement('div'); p.id = 'privacy-page'; p.className = 'privacy-page';
+      p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-labelledby', 'privacy-title');
+      p.innerHTML = `<header class="pp-head"><button class="btn btn-ghost btn-sm" type="button" data-pp-close>← Back</button><h1 id="privacy-title">Privacy and terms</h1><button class="pp-x" type="button" data-pp-close aria-label="Close">✕</button></header>
+        <div class="pp-body"><div class="privacy">${HTML}</div><button class="btn btn-primary pp-done" type="button" data-pp-close>Got it</button></div>`;
+      p.addEventListener('click', e => { if (e.target.closest('[data-pp-close]')) close(); });
+      p.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+      document.body.appendChild(p);
+    }
+    p.hidden = false; p.scrollTop = 0; document.body.classList.add('privacy-open');
+    p.querySelector('[data-pp-close]').focus();
   }
   M.Privacy = {
-    open,
+    open, close,
     init() {
       document.addEventListener('click', e => { const a = e.target.closest('[data-privacy]'); if (a) { e.preventDefault(); open(); } });
       if (location.hash === '#privacy') { history.replaceState(null, '', '#today'); setTimeout(open, 400); }

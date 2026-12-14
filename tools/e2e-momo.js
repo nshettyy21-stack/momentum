@@ -52,9 +52,14 @@ const results = []; const ok = (n, c, i = '') => results.push([c ? 'PASS' : 'FAI
     ok('Setup offers an account, which can be skipped', await p.isVisible('#ob-email'));
     await p.click('[data-ob="skip"]');
     await p.fill('#ob-name', 'Naam'); await p.click('[data-ob="next"]');
-    ok('Character creator has all hairstyles', await p.locator('.ob-opts [data-k="hairStyle"]').count() === 9);
-    await p.click('[data-k="hairStyle"][data-v="afro"]');
+    ok('Character creator starts on a simple Body tab: Male or Female', await p.locator('.ob-opts [data-k="body"]').count() === 2);
+    await p.click('[data-k="body"][data-v="f"]');
+    ok('Choosing Female changes the body shape in the preview', await p.evaluate(() => document.querySelector('#ob-preview [data-body]').dataset.body === 'f'));
     await p.click('[data-k="skin"][data-v="3"]');
+    await p.click('[data-obtab="hair"]');
+    ok('Character creator has all hairstyles, each with a picture', await p.locator('.ob-opts [data-k="hairStyle"]').count() === 9 && await p.locator('.ob-opts [data-k="hairStyle"] svg').count() === 9);
+    await p.click('[data-k="hairStyle"][data-v="afro"]');
+    await p.click('[data-obtab="clothes"]');
     await p.click('[data-k="top"][data-v="kurta"]');
     await p.click('[data-k="eyes"]');
     if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'ob-3.png') });
@@ -66,7 +71,7 @@ const results = []; const ok = (n, c, i = '') => results.push([c ? 'PASS' : 'FAI
     await p.click('[data-ob="next"]');
     await p.waitForSelector('#onboard', { state: 'hidden' });
     let st = await p.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY);
-    ok('Setup saves your character', st.onboarded === true && st.avatar.name === 'Naam' && st.avatar.hairStyle === 'afro' && st.avatar.skin === 3 && st.avatar.top === 'kurta' && st.avatar.eyes === 'glasses', JSON.stringify(st.avatar));
+    ok('Setup saves your character', st.onboarded === true && st.avatar.name === 'Naam' && st.avatar.body === 'f' && st.avatar.hairStyle === 'afro' && st.avatar.skin === 3 && st.avatar.top === 'kurta' && st.avatar.eyes === 'glasses', JSON.stringify(st.avatar));
     ok('Setup saves MOMO\'s first outfit', st.wardrobe.equipped.head === 'beanie-mint', JSON.stringify(st.wardrobe.equipped));
     await p.reload(); await p.waitForFunction(() => window.Momentum && Momentum.Room && Momentum.Room.momo);
     ok('Setup does not show again', await p.locator('#onboard').isHidden());
@@ -97,16 +102,16 @@ const results = []; const ok = (n, c, i = '') => results.push([c ? 'PASS' : 'FAI
     ok('MOMO screen shows a big MOMO and your character', await p.isVisible('#room-momo .momo-svg') && await p.isVisible('#room-avatar svg'));
     ok('MOMO tab is in the navigation', await p.getAttribute('.tab[data-view="momo"]', 'aria-selected') === 'true');
     await p.click('#rt-dress');
-    await p.click('#dress-cats .chip:has-text("Tops")');
+    await p.click('#dress-cats .dcat:has-text("Tops")');
     const before = await p.evaluate(() => Momentum.Store.state.points);
-    await p.click('.dress-item:has-text("Denim jacket")');
+    await p.click('.dtile:has-text("Denim jacket")');
     await p.waitForSelector('.sheet');
     ok('Buying shows the price in points and rupees', /180 points \(≈ ₹18/.test(await p.textContent('.sheet')), await p.textContent('.sheet'));
     await p.click('.sheet-option:has-text("Buy for")');
     st = await p.evaluate(() => Momentum.Store.state);
     ok('Buying deducts points and adds it to your wardrobe', st.points === before - 180 && st.closet.owned.includes('denim') && st.avatar.top === 'denim', `${before} → ${st.points}`);
     ok('Purchase shows in points history', st.history[0].label === 'Wardrobe: Denim jacket' && st.history[0].pts === -180);
-    await p.click('.dress-item:has-text("Bandhgala")');
+    await p.click('.dtile:has-text("Bandhgala")');
     await p.waitForSelector('.sheet');
     ok('Plus exclusive is locked on Basic', /Plus wardrobe/.test(await p.textContent('.sheet')));
     await p.click('.sheet-option:has-text("Maybe later")');
@@ -123,9 +128,9 @@ const results = []; const ok = (n, c, i = '') => results.push([c ? 'PASS' : 'FAI
     await p.waitForTimeout(300);
     const up = await p.evaluate(() => ({ n: Momentum.Economy.level(Momentum.Store.state.lifetime).n, crown: Momentum.Closet.lock('momo', 'crown'), cape: Momentum.Closet.lock('momo', 'hero-cape') }));
     ok('Levelling up unlocks MOMO outfits', up.cape === null, JSON.stringify(up));
-    await p.click('#dress-cats .chip:has-text("Level rewards")');
-    await p.waitForSelector('.dress-item:has-text("Hero cape") .di-tag:text("Unlocked")');
-    await p.click('.dress-item:has-text("Hero cape")');
+    await p.click('#dress-cats .dcat:has-text("Levels")');
+    await p.waitForSelector('.dtile:has-text("Hero cape") .dtile-tag:text("Unlocked")');
+    await p.click('.dtile:has-text("Hero cape")');
     ok('MOMO can wear an unlocked outfit', await p.evaluate(() => Object.values(Momentum.Store.state.wardrobe.equipped).includes('hero-cape')));
     if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'dress-momo.png') });
 

@@ -10,7 +10,7 @@
   const $ = id => document.getElementById(id);
   let momo = null, brain = null, avatar = null, bubbleT = null;
   let ai = false, busy = false, history = [], rec = null, listening = false;
-  let who = 'avatar', cat = 'look', lastLevel = 0;
+  let who = 'avatar', cat = 'body', lastLevel = 0;
 
   /* ---------------- stage ---------------- */
   function bubble(text, ms) {
@@ -127,16 +127,26 @@
   }
 
   /* ---------------- dress up ---------------- */
-  const AV_CATS = () => [{ id: 'look', name: 'Hair & skin' }].concat(M.Closet.AV_SLOTS);
-  const MOMO_CATS = [{ id: 'all', name: 'All' }, { id: 'level', name: 'Level rewards' }, { id: 'head', name: 'Hats' }, { id: 'eyes', name: 'Eyewear' }, { id: 'body', name: 'Tops' }, { id: 'feet', name: 'Shoes' }, { id: 'back', name: 'Backs' }, { id: 'fun', name: 'Funny' }, { id: 'seasonal', name: 'Seasonal' }];
+  // One scrolling row of categories with icons; tiles show each item on you, so it's easy to see what you pick.
+  const AV_CATS = () => [{ id: 'body', name: 'Body', icon: '🧍' }, { id: 'hair', name: 'Hair', icon: '💇' }].concat(M.Closet.AV_SLOTS.map(c => Object.assign({ icon: { top: '👕', bottom: '👖', shoes: '👟', hat: '🧢', eyes: '🕶️', extra: '✨' }[c.id] }, c)));
+  const MOMO_CATS = [{ id: 'all', name: 'All', icon: '🌟' }, { id: 'level', name: 'Levels', icon: '🏆' }, { id: 'head', name: 'Hats', icon: '🎩' }, { id: 'eyes', name: 'Eyewear', icon: '🕶️' }, { id: 'body', name: 'Tops', icon: '👕' }, { id: 'feet', name: 'Shoes', icon: '👟' }, { id: 'back', name: 'Backs', icon: '🎒' }, { id: 'fun', name: 'Funny', icon: '🤪' }, { id: 'seasonal', name: 'Seasonal', icon: '🎄' }];
+  const MOMO_ICON = { head: '🎩', eyes: '🕶️', body: '👕', feet: '👟', back: '🎒', neck: '🧣', fun: '🤪', seasonal: '🎄' };
+  const AREA = { top: 'top', bottom: 'bottom', shoes: 'shoes', hat: 'hat', eyes: 'eyes', extra: 'extra' };
 
   function renderCats() {
     const host = $('dress-cats'); host.innerHTML = '';
     (who === 'avatar' ? AV_CATS() : MOMO_CATS).forEach(c => {
-      const b = U.el('button', { class: 'chip', type: 'button', 'aria-pressed': String(cat === c.id) }, c.name);
+      const b = U.el('button', { class: 'dcat', type: 'button', 'aria-pressed': String(cat === c.id) });
+      b.innerHTML = `<span class="dcat-ic" aria-hidden="true">${c.icon || '•'}</span><span>${U.esc(c.name)}</span>`;
       b.addEventListener('click', () => { cat = c.id; renderDress(); });
       host.appendChild(b);
     });
+    const on = host.querySelector('[aria-pressed="true"]');
+    if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' });
+  }
+  function section(title, node) {
+    const s = U.el('div', { class: 'dsec' });
+    s.appendChild(U.el('h4', { class: 'dress-h' }, title)); s.appendChild(node); return s;
   }
   function swatchRow(list, cur, onPick, label) {
     const w = U.el('div', { class: 'swatches' });
@@ -149,15 +159,17 @@
     });
     return w;
   }
-  function itemCard(it, wearing, lock, rule) {
-    const b = U.el('button', { class: 'dress-item' + (wearing ? ' on' : '') + (lock ? ' locked' : ''), type: 'button', 'aria-pressed': String(wearing) });
-    const tag = wearing ? 'Wearing' : !lock ? (rule.kind === 'free' ? 'Free' : rule.kind === 'level' ? 'Unlocked' : 'Owned') : lock.text;
-    b.innerHTML = `<span class="di-dot" aria-hidden="true"></span><span class="di-name"></span><span class="di-tag"></span>${rule.kind === 'plus' ? '<span class="badge-plus">Plus</span>' : ''}${rule.kind === 'level' ? `<span class="badge-lv">Lv ${rule.level}</span>` : ''}`;
-    b.querySelector('.di-dot').style.background = it.color || '#C9CFC0';
-    b.querySelector('.di-name').textContent = it.name;
-    b.querySelector('.di-tag').textContent = tag;
+  /** A picture tile: the item drawn on you (or an icon for MOMO), its name, and wearing / free / price. */
+  function tile(pic, name, tag, opts) {
+    opts = opts || {};
+    const b = U.el('button', { class: 'dtile' + (opts.on ? ' on' : '') + (opts.locked ? ' locked' : ''), type: 'button', 'aria-pressed': String(!!opts.on), 'aria-label': `${name}${tag ? ', ' + tag : ''}` });
+    b.innerHTML = `<span class="dtile-pic">${pic}</span><span class="dtile-name"></span>${tag ? '<span class="dtile-tag"></span>' : ''}${opts.badge || ''}${opts.on ? '<span class="dtile-check" aria-hidden="true">✓</span>' : ''}`;
+    b.querySelector('.dtile-name').textContent = name;
+    if (tag) b.querySelector('.dtile-tag').textContent = tag;
     return b;
   }
+  const tagFor = (wearing, lock, rule) => wearing ? 'Wearing' : !lock ? (rule.kind === 'free' ? 'Free' : rule.kind === 'level' ? 'Unlocked' : 'Yours') : lock.text;
+  const badgeFor = rule => rule.kind === 'plus' ? '<span class="badge-plus">Plus</span>' : rule.kind === 'level' ? `<span class="badge-lv">Lv ${rule.level}</span>` : '';
   function confirmBuy(name, l, onYes, onNo) {
     M.UI.sheet(`Get ${name}?`, {
       text: `This uses ${l.price} points (≈ ${E.fmtINR(E.rupees(l.price))} of rewards). You'll have ${(S().points - l.price).toLocaleString('en-IN')} points left.`,
@@ -176,59 +188,59 @@
   function renderDress() {
     renderCats();
     const body = $('dress-body'); body.innerHTML = '';
-    const note = $('dress-note');
-    note.textContent = `You have ${S().points.toLocaleString('en-IN')} points. Clothes use the same points as rewards.`;
+    $('dress-note').textContent = `You have ${S().points.toLocaleString('en-IN')} points. Clothes use the same points as rewards.`;
     if (who === 'avatar') {
       const a = M.Closet.normalizeAvatar(S().avatar), A = M.Avatar;
       const setA = patch => { M.Store.update(s => { s.avatar = Object.assign(M.Closet.normalizeAvatar(s.avatar), patch); }); refreshLooks(); renderDress(); };
-      if (cat === 'look') {
-        body.appendChild(U.el('h4', { class: 'dress-h' }, 'Skin tone'));
-        body.appendChild(swatchRow(A.SKINS, a.skin, v => setA({ skin: v }), 'Skin tone'));
-        body.appendChild(U.el('h4', { class: 'dress-h' }, 'Hairstyle'));
-        const r = U.el('div', { class: 'chips' });
-        A.HAIR_STYLES.forEach(h => { const b = U.el('button', { class: 'chip', type: 'button', 'aria-pressed': String(a.hairStyle === h) }, A.HAIR_NAMES[h]); b.addEventListener('click', () => setA({ hairStyle: h })); r.appendChild(b); });
-        body.appendChild(r);
-        body.appendChild(U.el('h4', { class: 'dress-h' }, 'Hair colour'));
-        body.appendChild(swatchRow(A.HAIR_COLORS, a.hairColor, v => setA({ hairColor: v }), 'Hair colour'));
+      if (cat === 'body' || cat === 'look') {
+        const g = U.el('div', { class: 'dtiles dtiles-2' }), cur = A.bodyOf(a);
+        [['m', 'Male'], ['f', 'Female']].forEach(([v, n]) => { const t = tile(A.thumb({ body: v }, 'full'), n, '', { on: cur === v }); t.classList.add('dtile-tall'); t.addEventListener('click', () => setA({ body: v })); g.appendChild(t); });
+        body.appendChild(section('Body', g));
+        body.appendChild(section('Skin tone', swatchRow(A.SKINS, a.skin, v => setA({ skin: v }), 'Skin tone')));
         return;
       }
-      const grid = U.el('div', { class: 'dress-grid' });
+      if (cat === 'hair') {
+        const g = U.el('div', { class: 'dtiles' });
+        A.HAIR_STYLES.forEach(h => { const t = tile(A.thumb({ hairStyle: h, hat: null }, 'head'), A.HAIR_NAMES[h], '', { on: a.hairStyle === h }); t.addEventListener('click', () => setA({ hairStyle: h })); g.appendChild(t); });
+        body.appendChild(section('Hairstyle', g));
+        body.appendChild(section('Hair colour', swatchRow(A.HAIR_COLORS, a.hairColor, v => setA({ hairColor: v }), 'Hair colour')));
+        return;
+      }
+      const g = U.el('div', { class: 'dtiles' });
       M.Closet.AV.filter(i => i.slot === cat && M.Closet.visible(i)).forEach(it => {
         const wearing = a[cat] === it.id, l = M.Closet.lock('avatar', it.id), rule = M.Closet.avRule(it.id);
-        const b = itemCard(it, wearing, l, rule);
-        b.addEventListener('click', () => {
+        const t = tile(A.thumb({ [cat]: it.id, [cat + 'Color']: it.tint ? (a[cat + 'Color'] || it.color) : it.color, hat: cat === 'hat' ? it.id : null }, AREA[cat] || 'full'), it.name, tagFor(wearing, l, rule), { on: wearing, locked: !!l, badge: badgeFor(rule) });
+        t.addEventListener('click', () => {
           if (!l) { setA({ [cat]: wearing && M.Closet.OPTIONAL.includes(cat) ? null : it.id }); brain.emote('happy', { line: wearing ? null : 'outfit', duration: 2000 }); return; }
           avatar.tryOn({ [cat]: it.id });
           handleLocked(l, it.name, () => avatar.tryOn(null), () => { if (M.Closet.buy('avatar', it.id)) { setA({ [cat]: it.id }); brain.emote('celebrating', { line: 'Looking sharp!', duration: 2600 }); } });
         });
-        grid.appendChild(b);
+        g.appendChild(t);
       });
-      body.appendChild(grid);
+      body.appendChild(g);
       const cur = M.Closet.AV_BY[a[cat]];
-      if (cur && cur.tint) {
-        body.appendChild(U.el('h4', { class: 'dress-h' }, `${cur.name} colour`));
-        body.appendChild(swatchRow(A.COLORS, a[cat + 'Color'], v => setA({ [cat + 'Color']: v }), 'Colour'));
-      }
+      if (cur && cur.tint) body.appendChild(section(`${cur.name} colour`, swatchRow(A.COLORS, a[cat + 'Color'], v => setA({ [cat + 'Color']: v }), 'Colour')));
       return;
     }
     // MOMO
     const eq = S().wardrobe.equipped;
-    const grid = U.el('div', { class: 'dress-grid' });
+    const g = U.el('div', { class: 'dtiles' });
     M.Wardrobe.items.filter(i => cat === 'all' || (cat === 'level' ? M.Closet.MOMO_LEVEL[i.id] : i.cat === cat)).forEach(it => {
       const wearing = eq[it.slot] === it.id, l = M.Closet.lock('momo', it.id), rule = M.Closet.momoRule(it.id);
-      const b = itemCard(it, wearing, l, rule);
+      const pic = `<span class="dtile-icon" style="background:${U.esc(it.color || '#C9CFC0')}">${MOMO_ICON[it.cat] || MOMO_ICON[it.slot] || '✨'}</span>`;
+      const t = tile(pic, it.name, tagFor(wearing, l, rule), { on: wearing, locked: !!l, badge: badgeFor(rule) });
       const wear = () => { M.Store.update(s => { if (s.wardrobe.equipped[it.slot] === it.id) delete s.wardrobe.equipped[it.slot]; else s.wardrobe.equipped[it.slot] = it.id; }); refreshLooks(); brain.onOutfit(false); renderDress(); };
-      b.addEventListener('click', () => {
+      t.addEventListener('click', () => {
         if (!l) return wear();
         momo.setOutfit(Object.assign({}, eq, { [it.slot]: it.id })); brain.onOutfit(true);
         handleLocked(l, it.name, () => momo.setOutfit(S().wardrobe.equipped), () => { if (M.Closet.buy('momo', it.id)) wear(); });
       });
-      grid.appendChild(b);
+      g.appendChild(t);
     });
-    body.appendChild(grid);
+    body.appendChild(g);
   }
   function setWho(w) {
-    who = w; cat = w === 'avatar' ? 'look' : 'all';
+    who = w; cat = w === 'avatar' ? 'body' : 'all';
     $('dw-avatar').setAttribute('aria-pressed', String(w === 'avatar'));
     $('dw-momo').setAttribute('aria-pressed', String(w === 'momo'));
     renderDress();
@@ -237,6 +249,7 @@
     $('rt-talk').setAttribute('aria-selected', String(p === 'talk'));
     $('rt-dress').setAttribute('aria-selected', String(p === 'dress'));
     $('room-talk').hidden = p !== 'talk'; $('room-dress').hidden = p !== 'dress';
+    const grid = document.querySelector('.room-grid'); if (grid) grid.classList.toggle('dressing', p === 'dress');
     if (p === 'dress') renderDress();
   }
 

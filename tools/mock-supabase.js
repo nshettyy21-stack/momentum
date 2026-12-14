@@ -14,9 +14,17 @@
     const sKey = 'mock.session.' + ((opts && opts.auth && opts.auth.storageKey) || 'default');
     const session = () => { try { return JSON.parse(localStorage.getItem(sKey)); } catch (e) { return null; } };
     const cur = () => (session() || {}).user || null;
-    const teamRole = () => { const u = cur(), d = db(); if (!u || !d.rev) return null; const t = ((d.tables.momentum_admins) || []).find(r => r.email.toLowerCase() === u.email.toLowerCase() && r.active !== false); return t ? t.role : null; };
-    const isAdmin = () => { const u = cur(); return !!u && (db().admins.includes(u.email) || teamRole() === 'admin'); };
-    const isStaff = () => isAdmin() || teamRole() === 'support';
+    // Roles and permissions: mirrors momentum_level / momentum_can and the row rules in the Setup SQL.
+    const AREAS = ['support', 'users', 'health', 'points', 'news', 'settings', 'team', 'log'];
+    const BUILTIN = { admin: { name: 'Admin', perms: Object.fromEntries(AREAS.map(a => [a, 2])) }, support: { name: 'Support agent', perms: { support: 2 } } };
+    const roleOf = (d, id) => { const r = (d.tables.momentum_roles || []).find(x => x.id === id); return r || (BUILTIN[id] && Object.assign({ id, builtin: true }, BUILTIN[id])); };
+    const teamRow = () => { const u = cur(), d = db(); if (!u || !d.rev) return null; return (d.tables.momentum_admins || []).find(r => r.email.toLowerCase() === u.email.toLowerCase() && r.active !== false) || null; };
+    const isOwner = () => { const u = cur(); if (!u) return false; const t = teamRow(); return db().admins.includes(u.email) || !!(t && t.owner); };
+    const lvl = a => { if (isOwner()) return 2; const t = teamRow(); if (!t) return 0; const r = roleOf(db(), t.role); return Math.max(0, Math.min(2, ((r && r.perms) || {})[a] | 0)); };
+    const can = (a, n) => lvl(a) >= (n || 1);
+    const isAdmin = () => isOwner() || AREAS.every(a => lvl(a) === 2);
+    const isTeam = () => isOwner() || !!teamRow();
+    const isStaff = () => can('support', 1);
     const listeners = [];
     const setSession = s => { if (s) localStorage.setItem(sKey, JSON.stringify(s)); else localStorage.removeItem(sKey); listeners.forEach(cb => cb(s ? 'SIGNED_IN' : 'SIGNED_OUT', s)); };
 
@@ -37,72 +45,97 @@
         const s = { user: a.user, access_token: 'x' }; setSession(s);
         return ok({ user: a.user, session: s });
       },
-      signOut() { setSession(null); return ok({}); }
+      signOut() { setSession(null); return ok({}); },
+      updateUser({ data }) {
+        const s = session(); if (!s) return fail('not signed in');
+        s.user.user_metadata = Object.assign({}, s.user.user_metadata, data || {});
+        const d = db(), a = d.auth.find(x => x.user.id === s.user.id); if (a) { a.user.user_metadata = s.user.user_metadata; save(d); }
+        localStorage.setItem(sKey, JSON.stringify(s)); return ok({ user: s.user });
+      }
     };
 
     function from(table) {
       const q = { table, op: 'select', filters: [], row: null, order: null, lim: null, single: false, maybe: false, cols: '*' };
-      const ADMIN_TABLES = ['momentum_admin_log', 'momentum_admin_notes', 'momentum_announcements', 'momentum_settings', 'momentum_admins', 'momentum_points_rejects', 'momentum_rewards'];
-      const OWNED = ['momentum_tickets', 'momentum_ticket_msgs'];
-      const visible = rows => {
-        const u = cur();
-        if (table === 'momentum_announcements' || table === 'momentum_settings') return rows;
-        if (OWNED.includes(table)) return isStaff() ? rows : u ? rows.filter(r => r.user_id === u.id) : [];
-        if (!u) return [];
-        if (ADMIN_TABLES.includes(table)) return isAdmin() ? rows : [];
-        if (table === 'momentum_push_subs' || table === 'momentum_points') return isAdmin() ? rows : rows.filter(r => r.user_id === u.id);
-        return isAdmin() ? rows : rows.filter(r => r.id === u.id);
+      const NEEDS_SQL = ['momentum_admin_log', 'momentum_admin_notes', 'momentum_settings', 'momentum_admins', 'momentum_roles', 'momentum_points_rejects', 'momentum_rewards', 'momentum_tickets', 'momentum_ticket_msgs', 'momentum_approvals'];
+      const own = r => { const u = cur(); return !!u && r.user_id === u.id; };
+      const me = () => cur() || {};
+      // What each table lets a person do (the same rules as the Setup SQL).
+      const RULES = {
+        momentum_users: { sel: r => r.id === me().id || can('users', 2), ins: r => r.id === me().id, upd: r => r.id === me().id || can('users', 2), del: r => r.id === me().id || (can('users', 2) && (isOwner() || 'Deleting someone\'s data needs a second person to approve.')) },
+        momentum_admin_log: { sel: () => can('log'), ins: r => isTeam() && r.admin_email === me().email },
+        momentum_admin_notes: { sel: () => can('users'), ins: () => can('users', 2), upd: () => can('users', 2), del: () => can('users', 2) },
+        momentum_announcements: { sel: () => true, ins: () => can('news', 2), upd: () => can('news', 2), del: () => can('news', 2) },
+        momentum_settings: { sel: () => true, ins: () => can('settings', 2), upd: () => can('settings', 2) },
+        momentum_admins: { sel: () => can('team'), ins: r => guardTeam('INSERT', null, r), upd: (r, n) => guardTeam('UPDATE', r, Object.assign({}, r, n)), del: r => guardTeam('DELETE', r, null) },
+        momentum_roles: { sel: () => can('team'), ins: r => guardRole('INSERT', null, r), upd: (r, n) => guardRole('UPDATE', r, Object.assign({}, r, n)), del: r => guardRole('DELETE', r, null) },
+        momentum_points_rejects: { sel: () => can('points') },
+        momentum_rewards: { sel: () => true, ins: () => can('points', 2), upd: () => can('points', 2) },
+        momentum_points: {
+          sel: r => own(r) || can('points'),
+          ins: r => can('points', 2) && r.kind === 'admin' && (Math.abs(r.pts) <= 1000 || isOwner() || 'Changes over 1,000 points need a second person to approve.'),
+          upd: (r, n) => can('points', 2) && (!('paid_at' in n) || isOwner() || 'Payouts need a second person to approve.')
+        },
+        momentum_tickets: { sel: r => own(r) || can('support'), ins: r => own(r), upd: r => own(r) || can('support', 2) },
+        momentum_ticket_msgs: { sel: r => own(r) || can('support'), ins: r => (own(r) && !r.from_admin) || (can('support', 2) && !!r.from_admin) },
+        momentum_push_subs: { sel: r => own(r) || can('settings'), ins: r => own(r), upd: r => own(r), del: r => own(r) },
+        momentum_approvals: { sel: () => isTeam() }
       };
+      function guardRole(op, old, row) {
+        if (!can('team', 2)) return 'You can\'t change roles.';
+        if (op !== 'INSERT' && old.builtin) return 'Built-in roles can\'t be changed. Make a copy instead.';
+        if (op === 'DELETE') return (db().tables.momentum_admins || []).some(a => a.role === old.id) ? 'People still have this role. Give them another role first.' : true;
+        const bad = AREAS.find(a => ((row.perms || {})[a] | 0) > lvl(a));
+        if (bad) return `You can't give a role more access than you have (${bad}).`;
+        if (((row.perms || {}).users | 0) === 2 && !((row.perms || {}).health | 0)) return 'Editing users includes their health data, so health needs at least view.';
+        return true;
+      }
+      function guardTeam(op, old, row) {
+        if (!can('team', 2)) return 'You can\'t change the team.';
+        if (op !== 'INSERT' && old.email.toLowerCase() === (me().email || '').toLowerCase()) return 'You can\'t change your own access. Ask another admin.';
+        if (op !== 'INSERT' && old.owner && !isOwner()) return 'Only an owner can change an owner.';
+        if (op === 'DELETE') return true;
+        if (row.owner && !isOwner()) return 'Only an owner can make someone an owner.';
+        const r = roleOf(db(), row.role) || { perms: {} };
+        const bad = AREAS.find(a => ((r.perms || {})[a] | 0) > lvl(a));
+        return bad ? `You can't give someone more access than you have (${bad}).` : true;
+      }
+      const rule = RULES[table] || { sel: r => r.id === me().id || r.user_id === me().id, ins: () => true, upd: () => true, del: () => true };
+      const check = (fn, ...a) => { const v = fn ? fn(...a) : false; return v === true ? null : (typeof v === 'string' ? v : 'new row violates row-level security policy'); };
       const exec = () => {
-        const d = db(), u = cur();
-        if ((ADMIN_TABLES.includes(table) || OWNED.includes(table)) && !d.rev && q.op === 'select') return fail(`relation "public.${table}" does not exist`);
-        if (ADMIN_TABLES.includes(table) && !d.rev) return fail(`relation "public.${table}" does not exist`);
+        const d = db();
+        if (NEEDS_SQL.includes(table) && !d.rev) return fail(`relation "public.${table}" does not exist`);
         const rows = d.tables[table] || (d.tables[table] = []);
         const match = r => q.filters.every(([k, v]) => r[k] === v);
-        const adminOnly = ADMIN_TABLES.includes(table);
+        const now = new Date().toISOString();
         if (q.op === 'upsert') {
-          if (adminOnly) {
-            if (!isAdmin()) return fail('permission denied');
-            const key = q.opts && q.opts.onConflict || 'id';
-            const i = rows.findIndex(r => r[key] === q.row[key]);
-            if (i >= 0) rows[i] = Object.assign({}, rows[i], q.row); else rows.push(Object.assign({ id: rows.length + 1 }, q.row));
-            save(d); return ok(null);
-          }
-          if (table === 'momentum_push_subs') {
-            if (!u || q.row.user_id !== u.id) return fail('new row violates row-level security policy');
-            const i = rows.findIndex(r => r.endpoint === q.row.endpoint);
-            if (i >= 0) rows[i] = q.row; else rows.push(q.row); save(d); return ok(null);
-          }
-          if (!u || q.row.id !== u.id) return fail('new row violates row-level security policy');
-          const i = rows.findIndex(r => r.id === q.row.id);
-          if (i >= 0) rows[i] = Object.assign({}, rows[i], q.row); else rows.push(Object.assign({ created_at: new Date().toISOString(), admin_rev: 0 }, q.row));
-          if (!d.rev) rows.forEach(r => delete r.admin_rev);
+          const key = (q.opts && q.opts.onConflict) || (table === 'momentum_push_subs' ? 'endpoint' : 'id');
+          const i = rows.findIndex(r => r[key] === q.row[key]);
+          const err = i >= 0 ? check(rule.upd, rows[i], q.row) : check(rule.ins, q.row);
+          if (err) return fail(err);
+          if (table === 'momentum_users' && !d.rev && 'admin_rev' in q.row) delete q.row.admin_rev;
+          if (i >= 0) rows[i] = Object.assign({}, rows[i], q.row);
+          else rows.push(Object.assign(table === 'momentum_users' ? { created_at: now, admin_rev: 0 } : table === 'momentum_push_subs' ? {} : { id: rows.length + 1 }, q.row));
+          if (table === 'momentum_users' && !d.rev) rows.forEach(r => delete r.admin_rev);
           save(d); return ok(null);
         }
-        if (q.op === 'update' && OWNED.includes(table)) {
-          if (!d.rev) return fail(`relation "public.${table}" does not exist`);
-          rows.filter(match).filter(r => isStaff() || (u && r.user_id === u.id)).forEach(r => Object.assign(r, q.row)); save(d); return ok(null);
-        }
         if (q.op === 'update') {
-          if (!isAdmin()) return fail('permission denied');
-          if (!d.rev && 'admin_rev' in q.row) return fail('column "admin_rev" of relation "momentum_users" does not exist');
-          rows.filter(match).forEach(r => Object.assign(r, q.row)); save(d); return ok(null);
+          if (table === 'momentum_users' && !d.rev && 'admin_rev' in q.row) return fail('column "admin_rev" of relation "momentum_users" does not exist');
+          const hit = rows.filter(match).filter(r => rule.sel(r));
+          for (const r of hit) { const err = check(rule.upd, r, q.row); if (err) return fail(err === 'new row violates row-level security policy' ? 'permission denied' : err); }
+          hit.forEach(r => Object.assign(r, q.row)); save(d); return ok(null);
         }
         if (q.op === 'insert') {
-          if (OWNED.includes(table)) {
-            if (!d.rev) return fail(`relation "public.${table}" does not exist`);
-            if (!isStaff() && !(u && q.row.user_id === u.id)) return fail('new row violates row-level security policy');
-          } else if (table === 'momentum_admin_log' && isStaff() && u && q.row.admin_email === u.email) { /* staff log their own actions */
-          } else if (!isAdmin()) return fail('permission denied');
-          const now = new Date().toISOString();
-          const r = Object.assign({ id: rows.reduce((m, x) => Math.max(m, +x.id || 0), 0) + 1, at: now }, table === 'momentum_tickets' ? { created_at: now, updated_at: now, status: 'open' } : table === 'momentum_points' ? { status: 'ok', meta: {} } : {}, q.row);
+          const err = check(rule.ins, q.row); if (err) return fail(err === 'new row violates row-level security policy' && !RULES[table] ? 'permission denied' : err);
+          const r = Object.assign({ id: rows.reduce((m, x) => Math.max(m, +x.id || 0), 0) + 1, at: now }, table === 'momentum_tickets' ? { created_at: now, updated_at: now, status: 'open' } : table === 'momentum_points' ? { status: 'ok', meta: {} } : table === 'momentum_roles' ? { builtin: false, created_at: now } : {}, q.row);
           rows.push(r); save(d); return ok(q.single ? JSON.parse(JSON.stringify(r)) : null);
         }
         if (q.op === 'delete') {
-          const keep = rows.filter(r => !(match(r) && (isAdmin() || (!adminOnly && u && r.id === u.id))));
-          d.tables[table] = keep; save(d); return ok(null);
+          const hit = rows.filter(match).filter(r => rule.sel(r));
+          for (const r of hit) { const err = check(rule.del, r); if (err) return fail(err); }
+          d.tables[table] = rows.filter(r => !hit.includes(r)); save(d); return ok(null);
         }
-        let out = visible(rows).filter(match).map(r => JSON.parse(JSON.stringify(r)));
+        let out = rows.filter(r => rule.sel(r)).filter(match).map(r => JSON.parse(JSON.stringify(r)));
+        if (table === 'momentum_roles') Object.entries(BUILTIN).forEach(([id, b]) => { if (!out.some(r => r.id === id) && can('team')) out.push({ id, name: b.name, perms: b.perms, builtin: true }); });
         if (q.order) out.sort((a, b) => (a[q.order[0]] > b[q.order[0]] ? 1 : -1) * (q.order[1] ? 1 : -1));
         if (q.lim) out = out.slice(0, q.lim);
         if (q.single) return out.length === 1 ? ok(out[0]) : fail('JSON object requested, multiple (or no) rows returned');
@@ -127,7 +160,57 @@
     function rpc(name, args) {
       if (name === 'is_momentum_admin') return ok(isAdmin());
       const d = db();
-      if (name === 'momentum_my_role') return d.rev ? ok(isAdmin() ? 'admin' : isStaff() ? 'support' : null) : fail('Could not find the function public.momentum_my_role in the schema cache');
+      if (name === 'momentum_my_role') return d.rev ? ok(isAdmin() ? 'admin' : isTeam() ? 'support' : null) : fail('Could not find the function public.momentum_my_role in the schema cache');
+      if (/^momentum_(my_access|staff_users|reveal|request_approval|decide)$/.test(name) && !d.rev) return fail('Could not find the function public.' + name + ' in the schema cache');
+      if (name === 'momentum_my_access') {
+        if (!isTeam()) return ok(null);
+        const t = teamRow(), r = t && roleOf(d, t.role);
+        return ok({ owner: isOwner(), role: t ? t.role : null, role_name: r ? r.name : 'Owner', perms: Object.fromEntries(AREAS.map(a => [a, lvl(a)])) });
+      }
+      if (name === 'momentum_staff_users') {
+        const lu = lvl('users'), lh = lvl('health'); if (lu < 1) return ok([]);
+        const mask = e => e && e.includes('@') ? e[0] + '****@' + e.split('@')[1] : e;
+        return ok((d.tables.momentum_users || []).map(u0 => {
+          const u = JSON.parse(JSON.stringify(u0)), data = u.data || {};
+          u.masked = lu < 2; if (lu < 2) u.email = mask(u.email);
+          if (lh < 1) {
+            const names = (data.meds || []).map(m => m.name);
+            data.history = (data.history || []).filter(h => !names.some(n => (h.label || '').startsWith(n)));
+            data.meds = []; data.healthHidden = true; u.meds_count = null; u.doses_today = null;
+            Object.values(data.log || {}).forEach(l => { delete l.doses; delete l.dosePts; delete l.noStock; });
+          }
+          if (lu < 2 && data.caregiver && data.caregiver.phone) data.caregiver.phone = '••••' + String(data.caregiver.phone).slice(-4);
+          u.data = data; return u;
+        }));
+      }
+      if (name === 'momentum_reveal') {
+        if (!can('users')) return fail('No access.');
+        const u = (d.tables.momentum_users || []).find(x => x.id === args.p_user); if (!u) return ok(null);
+        (d.tables.momentum_admin_log = d.tables.momentum_admin_log || []).push({ id: d.tables.momentum_admin_log.length + 1, at: new Date().toISOString(), admin_email: cur().email, user_id: u.id, user_email: u.email, action: 'reveal', detail: { what: 'contact details' } });
+        save(d); return ok({ email: u.email, phone: ((u.data || {}).caregiver || {}).phone || null });
+      }
+      if (name === 'momentum_request_approval') {
+        if (!can(args.p_kind === 'delete' ? 'users' : 'points', 2)) return fail('You can\'t ask for this.');
+        const A = d.tables.momentum_approvals = d.tables.momentum_approvals || [], id = A.length + 1;
+        A.push({ id, kind: args.p_kind, user_id: args.p_user, user_email: args.p_user_email, payload: args.p_payload || {}, status: 'pending', requested_by: cur().email, requested_at: new Date().toISOString() });
+        (d.tables.momentum_admin_log = d.tables.momentum_admin_log || []).push({ id: d.tables.momentum_admin_log.length + 1, at: new Date().toISOString(), admin_email: cur().email, user_id: args.p_user, user_email: args.p_user_email, action: 'approval.requested', detail: Object.assign({ id, kind: args.p_kind }, args.p_payload) });
+        save(d); return ok(id);
+      }
+      if (name === 'momentum_decide') {
+        const a = (d.tables.momentum_approvals || []).find(x => x.id === args.p_id);
+        if (!a || a.status !== 'pending') return ok('This request was already handled.');
+        if (a.requested_by.toLowerCase() === cur().email.toLowerCase()) return ok('Someone else has to approve your own request.');
+        if (!can(a.kind === 'delete' ? 'users' : 'points', 2)) return ok('You can\'t approve this.');
+        const T = n => d.tables[n] || (d.tables[n] = []), now = new Date().toISOString();
+        if (args.p_ok) {
+          if (a.kind === 'points') T('momentum_points').push({ id: T('momentum_points').length + 1, user_id: a.user_id, at: now, day: now.slice(0, 10), kind: 'admin', ref: 'admin:approval:' + a.id, label: a.payload.reason || 'Adjusted by MOMENTUM support', pts: a.payload.pts | 0, status: 'ok', meta: { by: a.requested_by, approved_by: cur().email } });
+          if (a.kind === 'delete') { d.tables.momentum_points = T('momentum_points').filter(r => r.user_id !== a.user_id || r.kind === 'redeem'); d.tables.momentum_admin_notes = T('momentum_admin_notes').filter(r => r.user_id !== a.user_id); d.tables.momentum_users = T('momentum_users').filter(r => r.id !== a.user_id); }
+          if (a.kind === 'payout') T('momentum_points').filter(r => r.kind === 'redeem' && !r.paid_at && (a.payload.ids || []).includes(r.id)).forEach(r => { r.paid_at = now; r.paid_by = a.requested_by; });
+        }
+        Object.assign(a, { status: args.p_ok ? 'approved' : 'rejected', decided_by: cur().email, decided_at: now, note: args.p_note || null });
+        T('momentum_admin_log').push({ id: T('momentum_admin_log').length + 1, at: now, admin_email: cur().email, user_id: a.user_id, user_email: a.user_email, action: args.p_ok ? 'approval.approved' : 'approval.rejected', detail: Object.assign({ id: a.id, kind: a.kind, requested_by: a.requested_by }, a.payload) });
+        save(d); return ok('ok');
+      }
       if (/^momentum_(add|remove)_test_users$/.test(name)) {
         if (!d.rev) return fail('Could not find the function public.' + name + ' in the schema cache');
         if (!isAdmin()) return fail('admins only');
@@ -258,7 +341,7 @@
             (paths || []).filter(p => p.startsWith(u.id + '/')).forEach(p => { delete (d.storage || {})[p]; }); save(d); return { data: [], error: null };
           },
           async createSignedUrl(path) {
-            const u = cur(), d = db(); if (!u || !(isAdmin() || path.startsWith(u.id + '/')) || !(d.storage || {})[path]) return { data: null, error: { message: 'Object not found' } };
+            const u = cur(), d = db(); if (!u || !(can('points') || path.startsWith(u.id + '/')) || !(d.storage || {})[path]) return { data: null, error: { message: 'Object not found' } };
             return { data: { signedUrl: d.storage[path] }, error: null };
           }
         };

@@ -9,7 +9,7 @@
   const $ = id => document.getElementById(id);
   const sb = () => M.Cloud && M.Cloud.client;
   const me = () => M.Cloud && M.Cloud.user;
-  let tickets = [], open = null, msgs = [], poll = null, bgPoll = null, available = true;
+  let tickets = [], open = null, msgs = [], poll = null, bgPoll = null, available = true, shownState = "";
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const when = t => { const d = new Date(t); const today = new Date().toDateString() === d.toDateString(); return today ? d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); };
@@ -85,15 +85,33 @@
     msgs = fresh;
     const { data: t } = await sb().from('momentum_tickets').select('*').eq('id', open.id).maybeSingle();
     if (t) open = t;
-    if (grew || !$('sup-thread').childElementCount) drawThread();
+    if (grew || !$('sup-thread').childElementCount || (t && (t.status + t.rating) !== shownState)) drawThread();
     if (t && unread(t)) await sb().from('momentum_tickets').update({ user_seen_at: new Date().toISOString() }).eq('id', open.id);
-    $('sup-status').textContent = open.status === 'closed' ? 'Solved · reply to reopen' : 'The team usually replies within a day';
+    $('sup-status').textContent = open.status === 'closed' ? 'Solved' : 'The team usually replies within a day';
+    $('sup-text').placeholder = open.status === 'closed' ? 'Write here to reopen the chat…' : 'Write a message…';
+    $('sup-reply').textContent = open.status === 'closed' ? 'Reopen' : 'Send';
   }
   function drawThread() {
     const th = $('sup-thread');
     const atBottom = th.scrollHeight - th.scrollTop - th.clientHeight < 60;
     const wasN = th.childElementCount;
     th.innerHTML = msgs.map(m => `<div class="sup-msg ${m.from_admin ? 'them' : 'me'}">${m.from_admin ? '<span class="sup-who">MOMENTUM support</span>' : ''}<p>${esc(m.body).replace(/\n/g, '<br>')}</p><span class="sup-time">${when(m.at)}</span></div>`).join('');
+    shownState = open ? open.status + open.rating : '';
+    if (open && open.status === 'closed') {
+      // a big, friendly note so nobody misses that the chat is solved, and how to reopen it
+      const card = U().el('div', { class: 'sup-solved', role: 'status' });
+      card.innerHTML = `<span class="sup-solved-ic" aria-hidden="true">✅</span><b>This chat is solved</b>
+        <p>${open.rating ? 'Thanks for your feedback! 💚' : 'Did we help you?'}</p>
+        ${open.rating ? '' : '<div class="sup-rate"><button class="btn btn-ghost" type="button" data-rate="1">👍 Yes</button><button class="btn btn-ghost" type="button" data-rate="-1">👎 Not really</button></div>'}
+        <p class="small muted">Need more help? <b>Just write below and this chat will reopen.</b></p>`;
+      card.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', async () => {
+        const rating = +b.dataset.rate; open.rating = rating;
+        await sb().from('momentum_tickets').update({ rating, rated_at: new Date().toISOString() }).eq('id', open.id);
+        if (M.Sound) M.Sound.play(rating > 0 ? 'yay' : 'soft');
+        drawThread();
+      }));
+      th.appendChild(card);
+    }
     if (wasN && msgs.length > wasN && msgs[msgs.length - 1].from_admin && M.Sound) M.Sound.play('notify');
     if (atBottom || !wasN) th.scrollTop = th.scrollHeight;
   }
@@ -117,6 +135,7 @@
         msgs.push({ from_admin: false, body, at: new Date().toISOString() }); drawThread();
         const { error } = await sb().from('momentum_ticket_msgs').insert({ ticket_id: open.id, user_id: u.id, from_admin: false, author: (M.Store.state.avatar || {}).name || u.email, body });
         if (error) { M.UI.toast('Not sent. Check your connection.'); $('sup-text').value = body; }
+        if (open.status === 'closed') M.UI.toast('Chat reopened. The team will see your message.');
         await sb().from('momentum_tickets').update({ updated_at: new Date().toISOString(), last_from: 'user', status: 'open', user_seen_at: new Date().toISOString() }).eq('id', open.id);
         loadMsgs();
       });

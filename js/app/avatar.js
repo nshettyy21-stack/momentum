@@ -39,6 +39,71 @@
     }
   }
 
+  /* Two clearly different bodies. Male: broad shoulders, straight torso, strong brows.
+     Female: narrower shoulders, a waist and hips, slimmer arms and legs, lashes and fuller lips.
+     Every outfit is drawn once and fitted to the body with transforms and a body-shaped clip. */
+  let uidN = 0;
+  const FEMININE_HAIR = ['long', 'bob', 'bun', 'ponytail'];
+  const bodyOf = a => a.body === 'f' || a.body === 'm' ? a.body : (FEMININE_HAIR.includes(a.hairStyle) ? 'f' : 'm');
+  // the shape clothes are clipped to (female: shoulders in, waist, hips out)
+  const FEM_CLIP = 'M38,86 L82,86 L82,106 C78,120 74,130 74,140 C74,152 85,162 88,176 L96,226 L24,226 L32,176 C35,162 46,152 46,140 C46,130 42,120 38,106 Z';
+  function markup(a, id) {
+    const C = M.Closet, skin = SKINS[a.skin] || SKINS[1], fem = bodyOf(a) === 'f';
+    const h = hair(a.hairStyle, a.hairColor);
+    const top = C.draw('top', a.top, a.topColor), bot = C.draw('bottom', a.bottom, a.bottomColor), shoe = C.draw('shoes', a.shoes, a.shoesColor);
+    const hat = C.draw('hat', a.hat), eyes = C.draw('eyes', a.eyes), extra = C.draw('extra', a.extra);
+    // fit: male widens the upper body, female narrows it and widens the hips
+    const sx = (k, cx) => `translate(${cx},0) scale(${k},1) translate(${-cx},0)`;
+    const torsoT = fem ? sx(1, 60) : sx(1.14, 60);
+    const armShift = fem ? 0.5 : -4.5, armW = fem ? 0.8 : 1.2;
+    const legT = side => fem ? sx(0.86, side === 'l' ? 52 : 68) : sx(1.08, side === 'l' ? 52 : 68);
+    const leg = side => `<g class="av-leg av-leg-${side}"><g transform="${legT(side)}"><rect x="${side === 'l' ? 45 : 61}" y="168" width="14" height="80" rx="7" fill="${skin}"/>${bot.leg ? bot.leg(side) : ''}</g>${shoe.shoe ? shoe.shoe(side) : ''}</g>`;
+    const arm = side => {
+      const x = side === 'l' ? 30 : 77, cx = x + 6.5, dx = side === 'l' ? armShift : -armShift;
+      return `<g class="av-arm av-arm-${side}"><g transform="translate(${dx},0) ${sx(armW, cx)}"><rect x="${x}" y="98" width="13" height="58" rx="6.5" fill="${skin}"/>${top.sleeve ? top.sleeve(side) : ''}</g><circle cx="${cx + dx}" cy="160" r="${fem ? 6 : 7.5}" fill="${skin}"/>${side === 'r' ? `<g class="av-phone" transform="translate(${dx},0)"><rect x="76" y="160" width="15" height="24" rx="3" fill="#20252E"/><rect x="78.5" y="163" width="10" height="16" rx="2" fill="#7FD3FF"/></g>` : ''}${extra.arm ? `<g transform="translate(${dx},0)">${extra.arm(side)}</g>` : ''}</g>`;
+    };
+    const brow = shade(a.hairColor || '#2B1D16', -0.2);
+    const face = fem
+      ? `<path d="M45,50 Q50,46.5 55,49.5 M65,49.5 Q70,46.5 75,50" stroke="${brow}" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+         <path d="M45.5,55.5 l-3,-2.2 M46.6,54.2 l-2.2,-2.8 M74.5,55.5 l3,-2.2 M73.4,54.2 l2.2,-2.8" stroke="#1E1A24" stroke-width="1.2" stroke-linecap="round"/>
+         <ellipse cx="44" cy="67" rx="5.5" ry="3.2" fill="#FF7FA0" opacity=".55"/><ellipse cx="76" cy="67" rx="5.5" ry="3.2" fill="#FF7FA0" opacity=".55"/>
+         <path d="M54,68.5 Q57,67 60,68.5 Q63,67 66,68.5 Q60,75.5 54,68.5 Z" fill="#D9536F"/>`
+      : `<path d="M45,51 L55,50 M65,50 L75,51" stroke="${brow}" stroke-width="3" fill="none" stroke-linecap="round"/>
+         <ellipse cx="44" cy="67" rx="5" ry="3" fill="#FF8FA8" opacity=".25"/><ellipse cx="76" cy="67" rx="5" ry="3" fill="#FF8FA8" opacity=".25"/>
+         <path d="M53,68 Q60,74 67,68" fill="none" stroke="#7A3B2E" stroke-width="2.6" stroke-linecap="round"/>
+         <path d="M42,74 Q60,86 78,74" fill="none" stroke="${shade(skin, -0.12)}" stroke-width="1.6" opacity=".6"/>`;
+    const clip = fem ? `<defs><clipPath id="${id}-fem"><path d="${FEM_CLIP}"/></clipPath></defs>` : '';
+    const torso = top.torso ? `<g transform="${torsoT}"${fem ? ` clip-path="url(#${id}-fem)"` : ''}>${top.torso}</g>` : '';
+    const hips = bot.hip ? `<g transform="${fem ? sx(1.14, 60) : sx(1.04, 60)}">${bot.hip}</g>` : '';
+    return `${clip}
+        <ellipse cx="60" cy="256" rx="34" ry="6" fill="#1A1430" opacity=".16"/>
+        <g class="av-body-anim" data-body="${fem ? 'f' : 'm'}"><g class="av-sitter">
+          ${extra.back || ''}
+          ${leg('l')}${leg('r')}
+          ${hips}
+          ${h.back}
+          <rect x="${fem ? 55 : 52.5}" y="78" width="${fem ? 10 : 15}" height="16" rx="5" fill="${skin}"/>
+          ${torso}
+          ${extra.neck || ''}
+          ${arm('l')}${arm('r')}
+          <ellipse cx="60" cy="54" rx="${fem ? 26 : 27.5}" ry="27" fill="${skin}"/>
+          <circle cx="33" cy="58" r="5" fill="${skin}"/><circle cx="87" cy="58" r="5" fill="${skin}"/>
+          ${fem ? '<circle cx="33" cy="64" r="1.8" fill="#F5BE2E"/><circle cx="87" cy="64" r="1.8" fill="#F5BE2E"/>' : ''}
+          ${h.front}
+          <circle cx="50" cy="58" r="3.3" fill="#1E1A24"/><circle cx="70" cy="58" r="3.3" fill="#1E1A24"/>
+          <circle cx="51" cy="57" r="1" fill="#FFF"/><circle cx="71" cy="57" r="1" fill="#FFF"/>
+          ${face}
+          ${eyes.face || ''}
+          ${hat.head || ''}
+        </g></g>`;
+  }
+  /** A small picture of a look (for wardrobe tiles). area: 'head', 'top', 'bottom', 'shoes' or 'full'. */
+  const AREAS = { head: '18 4 84 92', top: '14 72 92 112', bottom: '20 150 80 100', shoes: '24 214 72 46', full: '0 0 120 262', extra: '14 72 92 112', hat: '10 -6 100 92', eyes: '30 34 60 44' };
+  function thumb(look, area) {
+    const a = Object.assign({}, M.Closet.normalizeAvatar(M.Store.state.avatar), look);
+    return `<svg viewBox="${AREAS[area] || AREAS.full}" aria-hidden="true" focusable="false">${markup(a, 'th' + (++uidN))}</svg>`;
+  }
+
   class Avatar {
     constructor(parent, o) {
       this.o = Object.assign({ x: 320, y: 503, scale: 0.92 }, o);
@@ -65,37 +130,7 @@
     /** Show a look without saving it (for try-on). Pass null to go back to the saved look. */
     tryOn(partial) { this.preview = partial; this.render(); }
 
-    render() {
-      const a = this.look, C = M.Closet;
-      const skin = SKINS[a.skin] || SKINS[1];
-      const h = hair(a.hairStyle, a.hairColor);
-      const top = C.draw('top', a.top, a.topColor), bot = C.draw('bottom', a.bottom, a.bottomColor), shoe = C.draw('shoes', a.shoes, a.shoesColor);
-      const hat = C.draw('hat', a.hat), eyes = C.draw('eyes', a.eyes), extra = C.draw('extra', a.extra);
-      const leg = side => `<g class="av-leg av-leg-${side}"><rect x="${side === 'l' ? 45 : 61}" y="168" width="14" height="80" rx="7" fill="${skin}"/>${bot.leg ? bot.leg(side) : ''}${shoe.shoe ? shoe.shoe(side) : ''}</g>`;
-      const arm = side => { const x = side === 'l' ? 30 : 77; return `<g class="av-arm av-arm-${side}"><rect x="${x}" y="98" width="13" height="58" rx="6.5" fill="${skin}"/>${top.sleeve ? top.sleeve(side) : ''}<circle cx="${x + 6.5}" cy="160" r="7" fill="${skin}"/>${side === 'r' ? '<g class="av-phone"><rect x="76" y="160" width="15" height="24" rx="3" fill="#20252E"/><rect x="78.5" y="163" width="10" height="16" rx="2" fill="#7FD3FF"/></g>' : ''}${extra.arm ? extra.arm(side) : ''}</g>`; };
-      this.svg.innerHTML = `
-        <ellipse cx="60" cy="256" rx="34" ry="6" fill="#1A1430" opacity=".16"/>
-        <g class="av-body-anim"><g class="av-sitter">
-          ${extra.back || ''}
-          ${leg('l')}${leg('r')}
-          ${bot.hip || ''}
-          ${h.back}
-          <rect x="54" y="78" width="12" height="16" rx="5" fill="${skin}"/>
-          ${top.torso || ''}
-          ${extra.neck || ''}
-          ${arm('l')}${arm('r')}
-          <circle cx="60" cy="54" r="27" fill="${skin}"/>
-          <circle cx="33" cy="58" r="5" fill="${skin}"/><circle cx="87" cy="58" r="5" fill="${skin}"/>
-          ${h.front}
-          <circle cx="50" cy="58" r="3.3" fill="#1E1A24"/><circle cx="70" cy="58" r="3.3" fill="#1E1A24"/>
-          <circle cx="51" cy="57" r="1" fill="#FFF"/><circle cx="71" cy="57" r="1" fill="#FFF"/>
-          <path d="M46,51 Q50,49 54,51 M66,51 Q70,49 74,51" stroke="${shade(a.hairColor || '#2B1D16', -0.2)}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-          <ellipse cx="44" cy="67" rx="5" ry="3" fill="#FF8FA8" opacity=".45"/><ellipse cx="76" cy="67" rx="5" ry="3" fill="#FF8FA8" opacity=".45"/>
-          <path d="M53,68 Q60,74 67,68" fill="none" stroke="#7A3B2E" stroke-width="2.6" stroke-linecap="round"/>
-          ${eyes.face || ''}
-          ${hat.head || ''}
-        </g></g>`;
-    }
+    render() { this.svg.innerHTML = markup(this.look, 'av' + (this.uid || (this.uid = ++uidN))); }
 
     place() {
       this.svg.setAttribute('x', (this.x - 60 * this.s).toFixed(1));
@@ -130,6 +165,6 @@
     }
   }
 
-  Object.assign(Avatar, { SKINS, HAIR_STYLES, HAIR_NAMES, HAIR_COLORS, COLORS, shade });
+  Object.assign(Avatar, { SKINS, HAIR_STYLES, HAIR_NAMES, HAIR_COLORS, COLORS, shade, thumb, bodyOf });
   M.Avatar = Avatar;
 })(window.Momentum = window.Momentum || {});

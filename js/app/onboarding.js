@@ -8,7 +8,7 @@
   const $ = id => document.getElementById(id);
   const STEPS = 6;
   let accountOnly = false, acctMode = 'signup', acctErr = '';
-  let step = 0, draft = null, prevAv = null, momo = null, momoFit = {}, fresh = false;
+  let obTab = 'body', step = 0, draft = null, prevAv = null, momo = null, momoFit = {}, fresh = false;
 
   function dots() { return `<div class="ob-dots" aria-label="Step ${step + 1} of ${STEPS}">${Array.from({ length: STEPS }, (_, i) => `<span class="${i === step ? 'on' : i < step ? 'done' : ''}"></span>`).join('')}</div>`; }
   function nav(nextLabel, canBack = true) { return `<div class="ob-nav">${canBack && step > 0 ? '<button class="btn btn-ghost" type="button" data-ob="back">Back</button>' : '<span></span>'}<button class="btn btn-primary" type="button" data-ob="next">${nextLabel}</button></div>`; }
@@ -22,6 +22,27 @@
   }
   function sw(list, cur, key, label) {
     return `<div class="swatches">${list.map((c, i) => { const v = key === 'skin' ? i : c; return `<button type="button" class="swatch" data-k="${key}" data-v="${v}" aria-label="${label} ${i + 1}" aria-pressed="${cur === v}" style="background:${c}"></button>`; }).join('')}</div>`;
+  }
+  function tileHTML(look, area, name, key, val, on, extra) {
+    return `<button type="button" class="dtile${extra || ''}" data-k="${key}" data-v="${U.esc(String(val))}" aria-pressed="${on}" aria-label="${U.esc(name)}"><span class="dtile-pic">${M.Avatar.thumb(Object.assign({}, draft, look), area)}</span><span class="dtile-name">${U.esc(name)}</span>${on ? '<span class="dtile-check" aria-hidden="true">✓</span>' : ''}</button>`;
+  }
+  function optsHTML() {
+    const A = M.Avatar, C = M.Closet, freeOf = slot => C.AV.filter(i => i.slot === slot && i.price === 0), body = A.bodyOf(draft);
+    const tabs = [['body', '🧍', 'Body'], ['hair', '💇', 'Hair'], ['clothes', '👕', 'Clothes']].map(([k, i, n]) => `<button type="button" class="dcat" data-obtab="${k}" aria-pressed="${obTab === k}"><span class="dcat-ic" aria-hidden="true">${i}</span><span>${n}</span></button>`).join('');
+    let panel = '';
+    if (obTab === 'body') {
+      panel = `<h4>Body</h4><div class="dtiles dtiles-2">${[['m', 'Male'], ['f', 'Female']].map(([v, n]) => tileHTML({ body: v }, 'full', n, 'body', v, body === v, ' dtile-tall')).join('')}</div>
+        <h4>Skin tone</h4>${sw(A.SKINS, draft.skin, 'skin', 'Skin tone')}`;
+    } else if (obTab === 'hair') {
+      panel = `<h4>Hairstyle</h4><div class="dtiles">${A.HAIR_STYLES.map(h => tileHTML({ hairStyle: h, hat: null }, 'head', A.HAIR_NAMES[h], 'hairStyle', h, draft.hairStyle === h)).join('')}</div>
+        <h4>Hair colour</h4>${sw(A.HAIR_COLORS, draft.hairColor, 'hairColor', 'Hair colour')}`;
+    } else {
+      const row = (slot, title, colorKey) => `<h4>${title}</h4><div class="dtiles">${freeOf(slot).map(i => tileHTML({ [slot]: i.id }, slot === 'top' ? 'top' : slot === 'bottom' ? 'bottom' : 'shoes', i.name, slot, i.id, draft[slot] === i.id)).join('')}</div>${colorKey ? sw(A.COLORS, draft[colorKey], colorKey, title + ' colour') : ''}`;
+      panel = row('top', 'Top', 'topColor') + row('bottom', 'Bottoms', 'bottomColor') + row('shoes', 'Shoes') +
+        `<h4>Extras</h4><div class="dtiles">${tileHTML({ eyes: 'glasses' }, 'eyes', 'Glasses', 'eyes', 'glasses', draft.eyes === 'glasses')}</div>
+        <p class="muted small">More clothes, including Plus exclusives, are in the wardrobe on the MOMO screen.</p>`;
+    }
+    return `<div class="dress-cats ob-tabs" role="group" aria-label="Choose what to change">${tabs}</div><div class="ob-panel">${panel}</div>`;
   }
   function chips(list, cur, key, names) {
     return `<div class="chips">${list.map(v => `<button type="button" class="chip" data-k="${key}" data-v="${v}" aria-pressed="${cur === v}">${names ? names[v] : v}</button>`).join('')}</div>`;
@@ -60,19 +81,9 @@
         <p class="muted small">Optional. It stays on this device.</p>${nav('Next')}</div>`;
       setTimeout(() => $('ob-name') && $('ob-name').focus(), 50);
     } else if (step === 3) {
-      const freeOf = slot => C.AV.filter(i => i.slot === slot && i.price === 0);
       box.innerHTML = `<div class="ob-card ob-wide">${dots()}<h1 id="ob-title">Create your character</h1>
-        <div class="ob-create"><div class="ob-preview" id="ob-preview"><button class="btn btn-ghost btn-sm ob-dice" type="button" data-ob="random">Surprise me</button></div>
-        <div class="ob-opts">
-          <h4>Skin tone</h4>${sw(A.SKINS, draft.skin, 'skin', 'Skin tone')}
-          <h4>Hairstyle</h4>${chips(A.HAIR_STYLES, draft.hairStyle, 'hairStyle', A.HAIR_NAMES)}
-          <h4>Hair colour</h4>${sw(A.HAIR_COLORS, draft.hairColor, 'hairColor', 'Hair colour')}
-          <h4>Top</h4>${chips(freeOf('top').map(i => i.id), draft.top, 'top', Object.fromEntries(freeOf('top').map(i => [i.id, i.name])))}${sw(A.COLORS, draft.topColor, 'topColor', 'Top colour')}
-          <h4>Bottoms</h4>${chips(freeOf('bottom').map(i => i.id), draft.bottom, 'bottom', Object.fromEntries(freeOf('bottom').map(i => [i.id, i.name])))}${sw(A.COLORS, draft.bottomColor, 'bottomColor', 'Bottoms colour')}
-          <h4>Shoes</h4>${chips(freeOf('shoes').map(i => i.id), draft.shoes, 'shoes', Object.fromEntries(freeOf('shoes').map(i => [i.id, i.name])))}
-          <h4>Extras</h4><div class="chips"><button type="button" class="chip" data-k="eyes" data-v="glasses" aria-pressed="${draft.eyes === 'glasses'}">Glasses</button></div>
-          <p class="muted small">More clothes, including Plus exclusives, are in the wardrobe on the MOMO screen.</p>
-        </div></div>${nav('Next')}</div>`;
+        <div class="ob-create"><div class="ob-preview" id="ob-preview"><button class="btn btn-ghost btn-sm ob-dice" type="button" data-ob="random">🎲 Surprise me</button></div>
+        <div class="ob-opts" id="ob-opts">${optsHTML()}</div></div>${nav('Next')}</div>`;
       mountAvatar($('ob-preview'));
     } else if (step === 4) {
       const opts = [{ id: null, name: 'Just MOMO' }].concat(M.Closet.MOMO_FREE.map(id => M.Wardrobe.byId[id]));
@@ -98,14 +109,14 @@
 
   function onClick(e) {
     const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.obtab) { obTab = t.dataset.obtab; const o = $('ob-opts'); if (o) { o.innerHTML = optsHTML(); o.scrollTop = 0; } return; }
     if (t.dataset.k) {
       const k = t.dataset.k; let v = t.dataset.v;
       if (k === 'skin') v = +v;
       if (k === 'eyes') v = draft.eyes === 'glasses' ? null : 'glasses';
       draft[k] = v; prevAv.tryOn(draft);
-      const card = t.closest('.swatches, .chips');
-      if (k === 'eyes') t.setAttribute('aria-pressed', String(!!v));
-      else card.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === t)));
+      const o = $('ob-opts');
+      if (o) { const y = o.scrollTop, wy = window.scrollY; o.innerHTML = optsHTML(); o.scrollTop = y; window.scrollTo(0, wy); }
       return;
     }
     if (t.dataset.fit !== undefined) {
@@ -122,7 +133,7 @@
     if (a === 'close') { close(); return; }
     if (a === 'random') {
       const A = M.Avatar, pick = l => l[Math.floor(Math.random() * l.length)];
-      Object.assign(draft, { skin: Math.floor(Math.random() * 5), hairStyle: pick(A.HAIR_STYLES), hairColor: pick(A.HAIR_COLORS), top: pick(['tee', 'hoodie', 'kurta']), topColor: pick(A.COLORS), bottom: pick(['jeans', 'track']), bottomColor: pick(A.COLORS), shoes: pick(['sneakers', 'chappal']) });
+      Object.assign(draft, { body: pick(['m', 'f']), skin: Math.floor(Math.random() * 5), hairStyle: pick(A.HAIR_STYLES), hairColor: pick(A.HAIR_COLORS), top: pick(['tee', 'hoodie', 'kurta']), topColor: pick(A.COLORS), bottom: pick(['jeans', 'track']), bottomColor: pick(A.COLORS), shoes: pick(['sneakers', 'chappal']) });
       render(); return;
     }
     if (a === 'back') { step--; render(); return; }

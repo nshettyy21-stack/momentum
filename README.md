@@ -108,6 +108,10 @@ Locked items can be tried on before buying.
 
   Account → Christmas theme / Snowfall switch the effects off for one person.
 - **Sound effects:** soft synthesized sounds for taps, tabs, ticks, toggles, pop-ups, toasts, scratching and gifts (bells at Christmas). They follow the Sound switch.
+- **Your character:**
+  - **Body:** Male or Female, with clearly different figures (broad shoulders vs a waist and hips, brows, lashes).
+  - **Wardrobe and sign-up step:** one row of icon tabs (Body, Hair, Tops, Bottoms…) and picture tiles that show each item on you. Your character stays on screen while you choose.
+- **Privacy page:** opens full screen with Back and ✕, and scrolls properly, even on top of sign-up.
 - **Simple Account page:** your profile, account, plan and help on the front; everything else behind the ⚙️ **Settings** button (or `#settings`), grouped into Reminders, MOMO, Look and sound, Caregiver and Your data.
 - **Help & support:** Account → Help & support opens a live chat ticket that the team answers from the admin console. Replies show up within seconds, with a badge and a toast. People can also email nshettyy21@gmail.com.
 - **Easter egg:** tap "MOMENTUM · version 1.0" at the bottom of Account 7 times to open the story of MOMENTUM: its goal, why it was built, the vision, and who made it.
