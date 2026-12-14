@@ -1,0 +1,10 @@
+dist/
+node_modules/
+.DS_Store
+video/*.mp4
+video/*.wav
+video/node_modules/
+video/chunks/
+video/apple/chunks/
+docs/final/slides/
+docs/final/slides-ea1/

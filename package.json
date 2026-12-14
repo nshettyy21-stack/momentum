@@ -1,0 +1,15 @@
+{
+  "name": "momentum",
+  "private": true,
+  "description": "MOMENTUM prototype: static app plus a small server for MOMO's advice-only AI chat.",
+  "scripts": {
+    "start": "node server/momo-server.mjs",
+    "test": "node tools/e2e.js && node tools/e2e-features.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

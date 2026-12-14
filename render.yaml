@@ -1,0 +1,23 @@
+# For later: hosts the app with MOMO's AI chat on Render (render.com): New → Blueprint.
+# The AI is off unless MOMO_AI is "1" and ANTHROPIC_API_KEY is set (billed per message).
+services:
+  - type: web
+    name: momentum
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/momo/health
+    envVars:
+      - key: MOMO_AI
+        value: "0"
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: TRUST_PROXY
+        value: "1"
+      - key: NODE_VERSION
+        value: "22"
+      - key: MOMO_DAILY_LIMIT
+        value: "500"
+      - key: MOMO_USER_DAILY
+        value: "60"

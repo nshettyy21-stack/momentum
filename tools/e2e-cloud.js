@@ -1,0 +1,144 @@
+// Accounts + admin console, end to end, against a fake Supabase (tools/mock-supabase.js).
+// Serves the app at / and the admin console at /admin/ on one origin so both share the fake database.
+// Usage: node tools/e2e-cloud.js [path-to-momentum-admin] [screenshotDir]
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..');
+const ADMIN = path.resolve(process.argv[2] || path.join(ROOT, '..', 'momentum-admin'));
+const SHOTS = process.argv[3];
+const MOCK = fs.readFileSync(path.join(__dirname, 'mock-supabase.js'));
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
+const results = []; const ok = (n, c, i = '') => results.push([c ? 'PASS' : 'FAIL', n, i]);
+const srv = http.createServer((q, s) => {
+  let u = decodeURIComponent(q.url.split('?')[0]);
+  if (/supabase\.js$/.test(u)) { s.writeHead(200, { 'Content-Type': 'text/javascript' }); return s.end(MOCK); }
+  let base = ROOT; if (u.startsWith('/admin/')) { base = ADMIN; u = u.slice(6); }
+  if (u.endsWith('/')) u += 'index.html';
+  const p = path.join(base, u);
+  if (!p.startsWith(base) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { s.writeHead(404); return s.end(); }
+  s.writeHead(200, { 'Content-Type': T[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(s);
+});
+const PORT = 8793, BASE = `http://127.0.0.1:${PORT}`;
+const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + '.png') }); };
+
+(async () => {
+  await new Promise(r => srv.listen(PORT, '127.0.0.1', r));
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block' }); ctx.setDefaultTimeout(10000);
+  const errs = [];
+  const page = async () => { const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/fonts\.g|favicon/.test(m.text())) errs.push(m.text()); }); return p; };
+  const db = p => p.evaluate(() => JSON.parse(localStorage.getItem('mockdb') || '{}'));
+  try {
+    /* ---------- user signs up in the app ---------- */
+    const app = await page();
+    await app.goto(BASE + '/index.html#today');
+    await app.evaluate(() => localStorage.setItem('mockdb', JSON.stringify({ auth: [], admins: ['admin@test.dev'], rev: true, tables: { momentum_users: [], momentum_admin_log: [] } })));
+    await app.waitForSelector('#onboard:not([hidden])');
+    await app.click('[data-ob="next"]');
+    ok('Setup asks to create an account', /Create your account/.test(await app.textContent('#ob-title')));
+    await app.fill('#ob-email', 'priya@test.dev'); await app.fill('#ob-pass', 'short'); await app.click('#ob-acct-btn');
+    ok('Short password is rejected', /8 characters/.test(await app.textContent('#ob-err')));
+    await app.fill('#ob-pass', 'goodpass123'); await app.click('#ob-acct-btn');
+    await app.waitForSelector('#ob-name');
+    await app.fill('#ob-name', 'Priya'); await app.click('[data-ob="next"]');
+    await app.click('[data-ob="next"]'); await app.click('[data-ob="next"]');
+    await app.click('[data-start="sample"]'); await app.click('[data-ob="next"]');
+    await app.waitForSelector('#onboard', { state: 'hidden' });
+    await app.click('.task[data-id="t-walk"] .check');
+    await app.waitForFunction(() => { const d = JSON.parse(localStorage.getItem('mockdb')); const r = d.tables.momentum_users[0]; return r && r.data && r.data.log && Object.values(r.data.log).some(l => l.tasks && l.tasks['t-walk'] === 'done'); }, null, { timeout: 8000 });
+    let d = await db(app), row = d.tables.momentum_users[0];
+    ok('Account row is saved with the user\'s data', row.email === 'priya@test.dev' && row.name === 'Priya' && row.points === 1260 && row.data.avatar.name === 'Priya', `${row.email} ${row.name} ${row.points}`);
+    await app.goto(BASE + '/index.html#account');
+    ok('Account page shows the signed-in email', /priya@test\.dev/.test(await app.textContent('#acct-body')));
+
+    /* ---------- admin ---------- */
+    const adm = await page();
+    await adm.goto(BASE + '/admin/');
+    await adm.click('#l-switch'); await adm.fill('#l-email', 'nobody@test.dev'); await adm.fill('#l-pass', 'password123'); await adm.click('#l-btn');
+    await adm.waitForSelector('#l-err:not([hidden])');
+    ok('Non-admin is refused', /does not have admin access/.test(await adm.textContent('#l-err')));
+    await adm.goto(BASE + '/admin/'); await adm.click('#l-switch');
+    await adm.fill('#l-email', 'admin@test.dev'); await adm.fill('#l-pass', 'adminpass123'); await adm.click('#l-btn');
+    await adm.waitForSelector('#app:not([hidden]) .stat');
+    ok('Admin sees the overview', (await adm.locator('.stat').count()) >= 6);
+    await shot(adm, 'admin-overview');
+    await adm.click('a.nav[href="#/users"]');
+    await adm.waitForSelector('.crumbs:has-text("~/users")');
+    ok('Admin sees the user in the list', /priya@test\.dev/.test(await adm.textContent('tbody')));
+    await adm.click('tr.click');
+    await adm.waitForSelector('.u-head');
+    for (const t of ['overview', 'points', 'tasks', 'meds', 'log', 'rewards', 'wardrobe', 'settings', 'admin', 'raw']) {
+      await adm.click(`.tab[data-tab="${t}"]`);
+      await adm.waitForSelector(`.tab[data-tab="${t}"][aria-selected="true"]`);
+    }
+    ok('Every user tab opens', true);
+    await adm.click('.tab[data-tab="meds"]');
+    ok('Medicines tab lists the user\'s medicines', /Blood pressure tablet/.test(await adm.textContent('#u-body')));
+    await adm.click('.tab[data-tab="log"]');
+    ok('Daily log shows the task done today', /15-minute walk: done/.test(await adm.textContent('#u-body')));
+    await shot(adm, 'admin-user');
+
+    await adm.click('[data-act="points"]'); await adm.fill('.modal input[name="n"]', '100'); await adm.fill('.modal input[name="why"]', 'Thanks for testing'); await adm.click('.modal button[type="submit"]');
+    await adm.waitForSelector('.modal-bg', { state: 'detached' });
+    await adm.fill('#cmd', 'plan priya plus'); await adm.press('#cmd', 'Enter');
+    await adm.waitForFunction(() => /plan · priya@test\.dev/.test(document.getElementById('term-out').textContent));
+    await adm.click('.tab[data-tab="tasks"]');
+    await adm.click('[data-edit="t-read"]'); await adm.fill('.modal input[name="title"]', 'Read 5 pages'); await adm.click('.modal button[type="submit"]');
+    await adm.waitForSelector('.modal-bg', { state: 'detached' });
+    d = await db(adm); row = d.tables.momentum_users[0];
+    ok('Admin edits are saved with a new revision', row.points === 1360 && row.plan === 'plus' && row.admin_rev === 3 && row.data.tasks.find(t => t.id === 't-read').title === 'Read 5 pages', `${row.points} ${row.plan} rev ${row.admin_rev}`);
+    ok('Every admin change is in the admin log', d.tables.momentum_admin_log.map(a => a.action).join(',') === 'points,plan,task.edit', d.tables.momentum_admin_log.map(a => a.action).join(','));
+    await adm.fill('#cmd', 'points nobody 5'); await adm.press('#cmd', 'Enter');
+    ok('Terminal reports unknown users', /no user matches "nobody"/.test(await adm.textContent('#term-out')));
+    await adm.fill('#cmd', 'help'); await adm.press('#cmd', 'Enter');
+    ok('Terminal help lists commands', /points <email>/.test(await adm.textContent('#term-out')));
+    for (const v of ['activity', 'rewards', 'medicines', 'audit', 'setup']) { await adm.click(`a.nav[href="#/${v}"]`); await adm.waitForSelector('.crumbs:has-text("~/' + v + '")'); }
+    ok('Every admin page opens', true);
+    await adm.click('a.nav[href="#/audit"]'); await adm.waitForSelector('.crumbs:has-text("~/audit")');
+    ok('Admin log page shows changes', /task\.edit/.test(await adm.textContent('.main')));
+
+    /* ---------- the user's app picks up the admin changes ---------- */
+    await app.goto(BASE + '/index.html#today'); await app.reload();
+    await app.waitForFunction(() => Momentum.Store.state.adminRev === 3, null, { timeout: 8000 });
+    await app.waitForTimeout(1600);
+    await app.waitForFunction(() => window.Momentum && Momentum.Today && Momentum.Today.brain);
+    const st = await app.evaluate(() => ({ pts: Momentum.Store.state.points, plan: Momentum.Store.state.plan.id, h: Momentum.Store.state.history[0].label, t: Momentum.Store.state.tasks.find(t => t.id === 't-read').title }));
+    ok('User\'s app adopts the admin changes', st.pts === 1360 && st.plan === 'plus' && st.h === 'Thanks for testing' && st.t === 'Read 5 pages', JSON.stringify(st));
+    await app.click('.task[data-id="t-water"] .check');
+    await app.waitForFunction(() => JSON.parse(localStorage.getItem('mockdb')).tables.momentum_users[0].points === 1360 + 15, null, { timeout: 8000 });
+    ok('User keeps syncing after an admin change (Plus 1.5×)', true);
+
+    /* ---------- same account on a new device ---------- */
+    const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }); c2.setDefaultTimeout(10000);
+    const ph = await c2.newPage(); ph.on('pageerror', e => errs.push(e.message));
+    await ph.goto(BASE + '/index.html#today');
+    await ph.evaluate(x => localStorage.setItem('mockdb', x), JSON.stringify(await db(app)));
+    await ph.reload();
+    await ph.click('[data-ob="next"]'); await ph.click('[data-acct="login"]');
+    await ph.fill('#ob-email', 'priya@test.dev'); await ph.fill('#ob-pass', 'wrongpass1'); await ph.click('#ob-acct-btn');
+    await ph.waitForSelector('#ob-err:not([hidden])');
+    ok('Wrong password is explained', /don't match/.test(await ph.textContent('#ob-err')));
+    await ph.fill('#ob-pass', 'goodpass123'); await ph.click('#ob-acct-btn');
+    await ph.waitForFunction(() => window.Momentum && Momentum.Store.state.onboarded && Momentum.Store.state.points === 1375, null, { timeout: 8000 });
+    ok('Logging in on a new phone brings the data back', true);
+    await shot(ph, 'app-restored');
+    await c2.close();
+
+    /* ---------- editing before the setup SQL ---------- */
+    await adm.evaluate(() => { const d = JSON.parse(localStorage.getItem('mockdb')); d.rev = false; d.tables.momentum_users.forEach(r => delete r.admin_rev); localStorage.setItem('mockdb', JSON.stringify(d)); });
+    await adm.click('#refresh'); await adm.waitForTimeout(300);
+    await adm.fill('#cmd', 'points priya 5'); await adm.press('#cmd', 'Enter');
+    await adm.waitForSelector('.crumbs:has-text("~/setup")');
+    ok('Without the setup SQL, edits are blocked and Setup explains why', /run the SQL below/.test(await adm.textContent('.main')));
+    await shot(adm, 'admin-setup');
+
+    ok('No console errors (app and admin)', errs.length === 0, errs.slice(0, 4).join(' | '));
+  } catch (e) {
+    ok('Test run finished', false, e.message.split('\n')[0]);
+  } finally { await b.close(); srv.close(); }
+  const w = Math.max(...results.map(r => r[1].length));
+  results.forEach(([s, n, i]) => console.log(`${s}  ${n.padEnd(w)}  ${i}`));
+  const pass = results.filter(r => r[0] === 'PASS').length;
+  console.log(`\n${pass}/${results.length} passed`);
+  process.exit(pass === results.length ? 0 : 1);
+})();

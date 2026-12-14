@@ -1,16 +1,35 @@
-// MOMENTUM service worker: offline app shell + cached fonts.
-const CACHE = 'momentum-v4';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+/* MOMENTUM service worker: offline support for the installed app.
+   App files: network first (so every release shows up straight away), cached copy when offline.
+   Google Fonts: cached after first use. The MOMO chat API is never cached. */
+const CACHE = 'momentum-v6';
+const CORE = ['./index.html', './css/app.css', './css/momo.css', './manifest.webmanifest', './icons/icon-192.png'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
 self.addEventListener('fetch', e => {
-  const req = e.request; if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  if (req.mode === 'navigate') {
-    e.respondWith(fetch(req, { cache: 'no-store' }).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put('./index.html', c)); return r; }).catch(() => caches.match('./index.html')));
-    return;
-  }
-  if (url.origin === location.origin || url.hostname.endsWith('fonts.googleapis.com') || url.hostname.endsWith('fonts.gstatic.com') || url.hostname === 'cdn.jsdelivr.net') {
-    e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => { if (r.ok || r.type === 'opaque') { const c = r.clone(); caches.open(CACHE).then(x => x.put(req, c)); } return r; })));
-  }
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.pathname.includes('/api/')) return;
+  const fonts = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
+  if (url.origin !== location.origin && !fonts) return;
+  // Fonts: cache first (they never change). App files: network first, so updates arrive at once; cache when offline.
+  e.respondWith(caches.open(CACHE).then(async c => {
+    if (fonts) { const hit = await c.match(req); return hit || fetch(req).then(r => { if (r && (r.ok || r.type === 'opaque')) c.put(req, r.clone()); return r; }); }
+    try {
+      const r = await fetch(req, { cache: 'no-cache' });
+      if (r && r.ok) c.put(req, r.clone());
+      return r;
+    } catch (err) {
+      const hit = await c.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' ? await c.match('./index.html') : null);
+      if (hit) return hit;
+      throw err;
+    }
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(ws => ws.length ? ws[0].focus() : self.clients.openWindow('./index.html#today')));
 });
