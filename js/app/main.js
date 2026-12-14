@@ -56,6 +56,7 @@
     M.Rewards.init();
     M.Account.init(applyMotion, applyTheme);
     M.Week.init();
+    M.Habits.init();
     M.Study.init();
     M.PWA.init();
     M.Room.init();

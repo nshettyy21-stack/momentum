@@ -41,7 +41,7 @@ const results = []; const ok = (n, c, i = '') => results.push([c ? 'PASS' : 'FAI
     off.kill();
 
     /* ---------- first-run setup ---------- */
-    const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); ctx.setDefaultTimeout(10000);
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); ctx.setDefaultTimeout(10000); await ctx.route(/supabase\.co/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
     const p = await ctx.newPage(); const errs = [];
     p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) errs.push(m.text()); });
     await p.goto(BASE + '/index.html#today');
@@ -154,7 +154,7 @@ const results = []; const ok = (n, c, i = '') => results.push([c ? 'PASS' : 'FAI
     await ctx.close();
 
     /* ---------- built-in tips (no server) ---------- */
-    const c2 = await b.newContext({ viewport: { width: 1280, height: 860 } });
+    const c2 = await b.newContext({ viewport: { width: 1280, height: 860 } }); await c2.route(/supabase\.co/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
     const q = await c2.newPage(); const e2 = [];
     q.on('pageerror', e => e2.push(e.message)); q.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) e2.push(m.text()); });
     await q.goto('file://' + path.join(ROOT, 'index.html') + '#momo');

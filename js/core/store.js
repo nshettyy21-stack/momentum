@@ -58,7 +58,7 @@
     ].map(t => Object.assign({ createdOn: U.daysAgo(10) }, t));
     const meds = [
       { id: 'm-bp', name: 'Blood pressure tablet', dose: '1 tablet', times: ['08:00', '20:00'], note: 'After food', addedOn: U.daysAgo(30), paused: false },
-      { id: 'm-vitd', name: 'Vitamin D', dose: '1 capsule', times: ['09:00'], note: '', addedOn: U.daysAgo(30), paused: false }
+      { id: 'm-vitd', name: 'Vitamin D', dose: '1 capsule', times: ['09:00'], note: '', addedOn: U.daysAgo(30), paused: false, stock: 4 }
     ];
     // a believable past week so the progress views aren't empty
     const log = {}, history = [];
@@ -90,7 +90,8 @@
     wardrobe: { owned: [], equipped: {} },
     settings: { companion: true, sound: true, volume: 0.5, motion: 'system', chattiness: 'normal', sass: true, suggestions: true, reminders: true, theme: 'system', wander: false, autoSleep: true, language: 'en' },
     lastVisit: null,
-    adminRev: 0
+    adminRev: 0,
+    habits: { freezes: 0, badges: {}, refillWarned: {} }
   }, sample());
 
   function merge(base, extra) {
@@ -101,7 +102,10 @@
   }
 
   let state = DEFAULTS();
-  try { const raw = localStorage.getItem(KEY); if (raw) state = merge(DEFAULTS(), JSON.parse(raw)); } catch (e) { /* storage blocked */ }
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) { const saved = JSON.parse(raw); state = merge(DEFAULTS(), saved); if (saved.log) state.log = saved.log; } // the day log is the user's own: never mix example days back in
+  } catch (e) { /* storage blocked */ }
 
   let saveTimer = null;
   function save() {
@@ -146,7 +150,7 @@
     },
     /** Replace everything with another copy of the app data (an account's cloud copy). */
     replace(data) {
-      state = merge(DEFAULTS(), data || {});
+      state = merge(DEFAULTS(), data || {}); if (data && data.log) state.log = data.log;
       try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
       M.bus.emit('store', state);
     },

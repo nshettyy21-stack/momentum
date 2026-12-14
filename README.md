@@ -87,6 +87,16 @@ Clothes use the same points as rewards. Every price also shows its ₹ value, so
 
 Locked items can be tried on before buying.
 
+## Habits (ideas borrowed from popular apps)
+
+- **Streaks and streak freezes** (like Duolingo): a day counts if you do one task, take one dose or take a rest day. A freeze costs 200 points (hold up to 2) and is used automatically on a missed day.
+- **Daily goal and scratch card** (like Google Pay and CRED rewards): finish up to 3 of today's tasks to unlock one scratch card a day, worth 5–50 points.
+- **Badges** (like Apple Fitness awards): 12 badges, for example a 7-day streak, a week of every dose taken, or a first reward.
+- **Refill reminders** (like Medisafe): add "pills left" to a medicine. The app counts down as you take doses and warns when about 5 days are left.
+- **Your year** (like the GitHub contribution graph): 6 months of activity as a heatmap.
+- **Home-screen shortcuts:** long-press the app icon for Add a task, Today, MOMO and Rewards.
+- **Announcements:** admins can post a banner on everyone's Today screen.
+
 ## Accounts and admin
 
 - **Accounts:** during setup people can create an account or log in (or skip). Their data syncs to Supabase and comes back on any device.
@@ -111,9 +121,9 @@ https://nshettyy21-stack.github.io/momentum/ (GitHub Pages). See [DEPLOY.md](DEP
 
 ```bash
 node tools/e2e.js            # core app: layout, points, medicines, rewards, accessibility (58 checks)
-node tools/e2e-features.js   # check-in, rest day, caregiver alerts, Hindi, user testing, offline (35 checks)
+node tools/e2e-features.js   # check-in, rest day, caregiver alerts, Hindi, user testing, offline (48 checks: also streaks, freezes, scratch card, badges, refills)
 node tools/e2e-momo.js       # setup, wardrobe, hair coverage, coming-soon chat, chat server in test mode (48 checks)
-node tools/e2e-cloud.js ../momentum-admin   # accounts, sync, admin console and admin edits, with a fake Supabase (22 checks)
+node tools/e2e-cloud.js ../momentum-admin   # accounts, sync, admin console and admin edits, with a fake Supabase (32 checks: also insights, tags, notes, timeline, announcements)
 ```
 
 ## What a production version needs

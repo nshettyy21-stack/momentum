@@ -13,7 +13,7 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
   const BASE = 'http://127.0.0.1:8790/index.html';
   const b = await chromium.launch();
   const open = async (opts = {}, hash = '#today') => {
-    const ctx = await b.newContext(Object.assign({ viewport: { width: 390, height: 844 } }, opts));
+    const ctx = await b.newContext(Object.assign({ viewport: { width: 390, height: 844 } }, opts)); await ctx.route(/supabase\.co/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
     ctx.setDefaultTimeout(10000); const p = await ctx.newPage(); p.errors = [];
     p.on('pageerror', e => p.errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) p.errors.push(m.text()); });
     await p.goto(BASE + hash); await p.evaluate(() => { Momentum.Store.state.onboarded = true; Momentum.Store.saveNow(); }); await p.reload(); await p.waitForFunction(() => window.Momentum && Momentum.Today && Momentum.Today.brain);
@@ -134,6 +134,59 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
     await p.evaluate(() => { Momentum.UI.closeSheet(); location.hash = '#account'; }); await p.waitForTimeout(200);
     await shot(p, 'study-account');
     ok('No console errors (study)', p.errors.length === 0, p.errors.slice(0, 3).join(' | '));
+    await p.context().close();
+  }
+
+  // ---- streaks, daily goal + scratch card, freezes, badges, refills, year view (ideas from Duolingo, GPay, Apple Fitness, Medisafe, GitHub)
+  {
+    const p = await open();
+    ok('Streak card shows a streak and the last 7 days', await p.evaluate(() => /^\d+$/.test(document.getElementById('streak-n').textContent) && document.querySelectorAll('#streak-week .sw-day').length === 7));
+    ok('Year view draws about 6 months of days', await p.evaluate(() => document.querySelectorAll('#year-heat i').length >= 175 && /active days/.test(document.getElementById('year-sum').textContent)));
+    ok('Refill chip warns that Vitamin D is running low', /Refill in 4 days/.test(await p.textContent('#dose-list')));
+    const vit = p.locator('.dose[data-key*="m-vitd"] [data-act="take"]');
+    if (await vit.count()) {
+      await vit.click(); await p.waitForTimeout(400);
+      ok('Taking a dose counts down the pills and warns once', await p.evaluate(() => Momentum.Store.state.meds.find(m => m.id === 'm-vitd').stock === 3) && /Vitamin D: about 3 days left/.test(await p.textContent('#toasts')));
+      await p.click('.dose[data-key*="m-vitd"] [data-act="undo"]'); await p.waitForTimeout(300);
+      ok('Undo puts the pill back', await p.evaluate(() => Momentum.Store.state.meds.find(m => m.id === 'm-vitd').stock === 4));
+    }
+    const pts0 = await p.evaluate(() => Momentum.Store.state.points);
+    for (let i = 0; i < 6 && !(await p.evaluate(() => Momentum.Habits.goal().met)); i++) {
+      await p.locator('.task:not([data-state="done"]) .check').first().click(); await p.waitForTimeout(150);
+    }
+    await p.waitForSelector('.scratch-bg', { timeout: 4000 });
+    ok('Meeting the daily goal opens a scratch card', true);
+    await shot(p, 'scratch-card');
+    const before = await p.evaluate(() => Momentum.Store.state.points);
+    const box = await p.locator('.scratch canvas').boundingBox();
+    await p.mouse.move(box.x + 5, box.y + 5); await p.mouse.down();
+    for (let y = 8; y < box.height; y += 18) { await p.mouse.move(box.x + 4, box.y + y); await p.mouse.move(box.x + box.width - 4, box.y + y, { steps: 6 }); }
+    await p.mouse.up();
+    await p.waitForSelector('.scratch-bg [data-close]:not([hidden])', { timeout: 3000 });
+    const prize = await p.evaluate(() => Momentum.Store.day().scratch);
+    ok('Scratching reveals the prize and adds the points', prize.done && (await p.evaluate(() => Momentum.Store.state.points)) === before + prize.pts, `+${prize.pts}`);
+    await p.click('.scratch-bg [data-close]');
+    ok('Only one card a day', /Today's card/.test(await p.textContent('#daily-goal')));
+    // freeze purchase
+    const pf = await p.evaluate(() => Momentum.Store.state.points);
+    await p.click('#btn-freeze'); await pick(p, /Buy for 200/); await p.waitForTimeout(200);
+    ok('A streak freeze can be bought for 200 points', await p.evaluate(pf => Momentum.Store.state.habits.freezes === 1 && Momentum.Store.state.points === pf - 200, pf));
+    // badges
+    await p.click('#btn-badges'); await p.waitForTimeout(200);
+    ok('Badges sheet lists 12 badges with some earned', await p.evaluate(() => document.querySelectorAll('#sheet .badge').length === 12 && document.querySelectorAll('#sheet .badge.on').length >= 1));
+    await shot(p, 'badges');
+    await p.evaluate(() => Momentum.UI.closeSheet());
+    // freeze is used automatically for a missed day
+    await p.evaluate(() => {
+      const U = Momentum.util;
+      Momentum.Store.update(s => { delete s.log[U.daysAgo(1)]; s.log[U.daysAgo(2)] = { tasks: { 't-water': 'done' }, doses: {}, earnedTasks: 1 }; s.habits.freezes = 1; });
+      Momentum.Store.saveNow();
+    });
+    await p.reload(); await p.waitForFunction(() => window.Momentum && Momentum.Today && Momentum.Today.brain); await p.waitForTimeout(300);
+    ok('A missed day uses the freeze and keeps the streak', await p.evaluate(() => Momentum.Store.state.log[Momentum.util.daysAgo(1)].freeze === true && Momentum.Store.state.habits.freezes === 0 && document.querySelector('#streak-week .sw-day.frz') !== null));
+    const man = await p.evaluate(async () => (await fetch('manifest.webmanifest')).json());
+    ok('Home-screen shortcuts (long-press the app icon)', (man.shortcuts || []).length === 4);
+    ok('No console errors (habits)', p.errors.length === 0, p.errors.slice(0, 3).join(' | '));
     await p.context().close();
   }
 

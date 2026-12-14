@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="faa6a0b92d99">
+<meta name="app-build" content="c65d327157cf">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MOMENTUM</title>
 <meta name="description" content="Small steps, real rewards: tasks, routines and medicines that earn cashback and food offers.">
@@ -50,6 +50,7 @@
     <!-- ================= TODAY ================= -->
     <section class="view" data-view="today" aria-labelledby="today-hello">
       <div class="sample-note" id="sample-note" hidden>You're looking at example tasks, medicines and points. <a href="#account">Clear them in Account</a> to start fresh.</div>
+      <div id="announce" aria-live="polite"></div>
       <div class="today-head">
         <div><h1 id="today-hello">Hello</h1><p class="muted" id="today-date"></p></div>
       </div>
@@ -98,6 +99,18 @@
               <div class="level-row"><b id="level-name"></b><span class="muted small tnum" id="level-next"></span></div>
               <div class="bar"><i id="level-bar"></i></div>
             </div>
+          </section>
+
+          <section class="card streak-card" id="streak-card" aria-labelledby="streak-h">
+            <div class="card-head"><h2 id="streak-h">Streak</h2><button class="link small link-btn" type="button" id="btn-badges">🏅 Badges <span class="tnum" id="badge-count"></span></button></div>
+            <div class="streak-row">
+              <div class="streak-big"><span class="streak-flame" aria-hidden="true">🔥</span><b class="tnum" id="streak-n">0</b><span>day streak</span></div>
+              <div class="streak-week" id="streak-week" role="img"></div>
+            </div>
+            <p class="muted small streak-sub" id="streak-sub"></p>
+            <div class="daily-goal" id="daily-goal"></div>
+            <div class="streak-foot"><span class="small" id="freeze-info"></span><button class="btn btn-ghost btn-sm" type="button" id="btn-freeze">Get a freeze · 200 pts</button></div>
+            <details class="year"><summary>Your year <span class="muted small" id="year-sum"></span></summary><div class="year-heat" id="year-heat" aria-label="Active days over the last 6 months"></div><p class="muted small year-key">Less <i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i> More · <i class="hf"></i> freeze</p></details>
           </section>
 
           <section class="card" aria-labelledby="week-h">
@@ -208,6 +221,7 @@
               <div class="field"><label for="mf-dose">Dose</label><input id="mf-dose" type="text" maxlength="30" placeholder="e.g. 1 tablet"></div>
               <div class="field"><label for="mf-note">Note <span class="muted">(optional)</span></label><input id="mf-note" type="text" maxlength="40" placeholder="e.g. After food"></div>
             </div>
+            <div class="field"><label for="mf-stock">Pills left <span class="muted">(optional, for refill reminders)</span></label><input id="mf-stock" type="number" min="0" max="999" inputmode="numeric" placeholder="e.g. 30"></div>
             <fieldset class="field"><legend>Times each day</legend><div id="mf-times" class="times"></div><button class="btn btn-ghost btn-sm" type="button" id="mf-add-time">Add another time</button></fieldset>
             <div class="row"><button class="btn btn-primary" type="submit" id="mf-submit">Add medicine</button><button class="btn btn-ghost" type="button" id="mf-cancel" hidden>Cancel</button></div>
           </form>
@@ -329,6 +343,7 @@
 <script src="js/app/rewards.js"></script>
 <script src="js/app/account.js"></script>
 <script src="js/app/week.js"></script>
+<script src="js/app/habits.js"></script>
 <script src="js/app/care.js"></script>
 <script src="js/app/study.js"></script>
 <script src="js/app/pwa.js"></script>

@@ -4,7 +4,7 @@
 // admins (emails in db.admins) can read all rows and, once "setup SQL" has run (db.rev), edit them.
 (function () {
   const load = () => { try { return JSON.parse(localStorage.getItem('mockdb')) || {}; } catch (e) { return {}; } };
-  const db = () => Object.assign({ auth: [], admins: [], rev: true, tables: { momentum_users: [], momentum_admin_log: [] } }, load());
+  const db = () => Object.assign({ auth: [], admins: [], rev: true, tables: { momentum_users: [], momentum_admin_log: [], momentum_admin_notes: [], momentum_announcements: [] } }, load());
   const save = d => localStorage.setItem('mockdb', JSON.stringify(d));
   const uid = () => 'u-' + Math.random().toString(16).slice(2, 10) + '-0000-0000-0000-000000000000';
   const ok = data => Promise.resolve({ data, error: null });
@@ -40,16 +40,28 @@
 
     function from(table) {
       const q = { table, op: 'select', filters: [], row: null, order: null, lim: null, single: false, maybe: false, cols: '*' };
+      const ADMIN_TABLES = ['momentum_admin_log', 'momentum_admin_notes', 'momentum_announcements'];
       const visible = rows => {
         const u = cur();
+        if (table === 'momentum_announcements') return rows;
         if (!u) return [];
-        if (table === 'momentum_admin_log') return isAdmin() ? rows : [];
+        if (ADMIN_TABLES.includes(table)) return isAdmin() ? rows : [];
         return isAdmin() ? rows : rows.filter(r => r.id === u.id);
       };
       const exec = () => {
-        const d = db(), rows = d.tables[table] || (d.tables[table] = []), u = cur();
+        const d = db(), u = cur();
+        if (ADMIN_TABLES.includes(table) && !d.rev) return fail(`relation "public.${table}" does not exist`);
+        const rows = d.tables[table] || (d.tables[table] = []);
         const match = r => q.filters.every(([k, v]) => r[k] === v);
+        const adminOnly = ADMIN_TABLES.includes(table);
         if (q.op === 'upsert') {
+          if (adminOnly) {
+            if (!isAdmin()) return fail('permission denied');
+            const key = q.opts && q.opts.onConflict || 'id';
+            const i = rows.findIndex(r => r[key] === q.row[key]);
+            if (i >= 0) rows[i] = Object.assign({}, rows[i], q.row); else rows.push(Object.assign({ id: rows.length + 1 }, q.row));
+            save(d); return ok(null);
+          }
           if (!u || q.row.id !== u.id) return fail('new row violates row-level security policy');
           const i = rows.findIndex(r => r.id === q.row.id);
           if (i >= 0) rows[i] = Object.assign({}, rows[i], q.row); else rows.push(Object.assign({ created_at: new Date().toISOString(), admin_rev: 0 }, q.row));
@@ -62,14 +74,13 @@
           rows.filter(match).forEach(r => Object.assign(r, q.row)); save(d); return ok(null);
         }
         if (q.op === 'insert') {
-          if (table === 'momentum_admin_log' && (!d.rev || !isAdmin())) return fail('relation "momentum_admin_log" does not exist');
+          if (!isAdmin()) return fail('permission denied');
           rows.push(Object.assign({ id: rows.length + 1, at: new Date().toISOString() }, q.row)); save(d); return ok(null);
         }
         if (q.op === 'delete') {
-          const keep = rows.filter(r => !(match(r) && (isAdmin() || (u && r.id === u.id))));
+          const keep = rows.filter(r => !(match(r) && (isAdmin() || (!adminOnly && u && r.id === u.id))));
           d.tables[table] = keep; save(d); return ok(null);
         }
-        if (table === 'momentum_admin_log' && !d.rev) return fail('relation "momentum_admin_log" does not exist');
         let out = visible(rows).filter(match).map(r => JSON.parse(JSON.stringify(r)));
         if (q.order) out.sort((a, b) => (a[q.order[0]] > b[q.order[0]] ? 1 : -1) * (q.order[1] ? 1 : -1));
         if (q.lim) out = out.slice(0, q.lim);
@@ -84,7 +95,7 @@
         limit(n) { q.lim = n; return b; },
         single() { q.single = true; return exec(); },
         maybeSingle() { q.maybe = true; return exec(); },
-        upsert(row) { q.op = 'upsert'; q.row = row; return exec(); },
+        upsert(row, opts) { q.op = 'upsert'; q.row = row; q.opts = opts; return exec(); },
         update(row) { q.op = 'update'; q.row = row; return b; },
         insert(row) { q.op = 'insert'; q.row = row; return exec(); },
         delete() { q.op = 'delete'; return b; },

@@ -9,7 +9,7 @@ const ok = (name, cond, info = '') => { results.push([cond ? 'PASS' : 'FAIL', na
 (async () => {
   const b = await chromium.launch();
   const fresh = async (opts = {}) => {
-    const ctx = await b.newContext(Object.assign({ viewport: { width: 390, height: 844 } }, opts));
+    const ctx = await b.newContext(Object.assign({ viewport: { width: 390, height: 844 } }, opts)); await ctx.route(/supabase\.co/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
     const p = await ctx.newPage();
     p.errors = [];
     p.on('pageerror', e => p.errors.push(e.message));

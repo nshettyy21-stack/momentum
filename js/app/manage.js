@@ -98,7 +98,7 @@
 
   function editMed(m) {
     editingMed = m.id;
-    $('mf-name').value = m.name; $('mf-dose').value = m.dose; $('mf-note').value = m.note || '';
+    $('mf-name').value = m.name; $('mf-dose').value = m.dose; $('mf-note').value = m.note || ''; $('mf-stock').value = m.stock == null ? '' : m.stock;
     timeInputs(m.times);
     $('mf-submit').textContent = 'Save changes'; $('mf-cancel').hidden = false; $('med-form-h').textContent = 'Edit medicine';
     $('med-form').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -136,7 +136,8 @@
         e.preventDefault();
         const times = [...$('mf-times').querySelectorAll('input')].map(i => i.value).filter(Boolean);
         const uniq = [...new Set(times)].sort();
-        const m = { name: $('mf-name').value.trim(), dose: $('mf-dose').value.trim() || '1 dose', note: $('mf-note').value.trim(), times: uniq };
+        const stockRaw = $('mf-stock').value.trim();
+        const m = { name: $('mf-name').value.trim(), dose: $('mf-dose').value.trim() || '1 dose', note: $('mf-note').value.trim(), times: uniq, stock: stockRaw === '' ? null : Math.max(0, Math.min(999, parseInt(stockRaw, 10) || 0)) };
         if (!m.name || !uniq.length) return;
         M.Store.update(s => {
           if (editingMed) {

@@ -89,7 +89,7 @@
       const li = U.el('li', { class: 'row-item dose', 'data-key': d.key, 'data-state': st ? st.split(':')[0] : (d.time <= hm ? 'due' : 'later') });
       li.innerHTML = `<div class="ri-time tnum">${d.time}</div>
         <div class="ri-main"><div class="ri-title">${U.esc(d.med.name)}</div>
-          <div class="ri-meta">${U.esc(d.med.dose)}${d.med.note ? ' · ' + U.esc(d.med.note) : ''} · ${pts ? `<span class="pts">+${pts} pts</span>` : '<span class="muted">Earns points from tomorrow</span>'}</div></div>
+          <div class="ri-meta">${M.Habits ? M.Habits.refillChip(d.med) : ''}${U.esc(d.med.dose)}${d.med.note ? ' · ' + U.esc(d.med.note) : ''} · ${pts ? `<span class="pts">+${pts} pts</span>` : '<span class="muted">Earns points from tomorrow</span>'}</div></div>
         <div class="ri-actions"></div>`;
       const act = li.querySelector('.ri-actions');
       if (!st) {
@@ -206,7 +206,11 @@
     if (pts > S().points) { M.UI.toast('Those points were already spent, so this can\'t be undone.'); return; }
     M.Store.update(() => {
       if (kind === 'task') { delete d.tasks[key]; if (pts) d.earnedTasks--; if (d.taskPts) delete d.taskPts[key]; }
-      else { delete d.doses[key]; if (d.dosePts) delete d.dosePts[key]; }
+      else {
+        const med = S().meds.find(m => m.id === key.split('@')[0]);
+        if (d.doses[key] === 'taken' && med && typeof med.stock === 'number') med.stock++;
+        delete d.doses[key]; if (d.dosePts) delete d.dosePts[key];
+      }
     });
     if (pts) M.Store.addPoints(-pts, 'Undone', 'undo');
     render();
@@ -262,7 +266,8 @@
     const d = E.dosesForToday().find(x => x.key === key);
     if (!d || status('dose', key)) return;
     const pts = E.dosePoints(d.med);
-    M.Store.update(() => { const day = M.Store.day(); day.doses[key] = 'taken'; day.dosePts = day.dosePts || {}; day.dosePts[key] = pts; });
+    M.Store.update(() => { const day = M.Store.day(); day.doses[key] = 'taken'; day.dosePts = day.dosePts || {}; day.dosePts[key] = pts; if (typeof d.med.stock === 'number') d.med.stock = Math.max(0, d.med.stock - 1); });
+    if (M.Habits) M.Habits.checkRefill(d.med);
     if (pts) M.Store.addPoints(pts, `${d.med.name} (${d.time})`, 'earn');
     toastPts(pts, d.med.name);
     brain.onGoal('done', { medication: true });

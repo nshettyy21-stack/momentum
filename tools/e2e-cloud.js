@@ -32,7 +32,7 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     /* ---------- user signs up in the app ---------- */
     const app = await page();
     await app.goto(BASE + '/index.html#today');
-    await app.evaluate(() => localStorage.setItem('mockdb', JSON.stringify({ auth: [], admins: ['admin@test.dev'], rev: true, tables: { momentum_users: [], momentum_admin_log: [] } })));
+    await app.evaluate(() => localStorage.setItem('mockdb', JSON.stringify({ auth: [], admins: ['admin@test.dev'], rev: true, tables: { momentum_users: [], momentum_admin_log: [], momentum_admin_notes: [], momentum_announcements: [] } })));
     await app.waitForSelector('#onboard:not([hidden])');
     await app.click('[data-ob="next"]');
     ok('Setup asks to create an account', /Create your account/.test(await app.textContent('#ob-title')));
@@ -67,7 +67,7 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     ok('Admin sees the user in the list', /priya@test\.dev/.test(await adm.textContent('tbody')));
     await adm.click('tr.click');
     await adm.waitForSelector('.u-head');
-    for (const t of ['overview', 'points', 'tasks', 'meds', 'log', 'rewards', 'wardrobe', 'settings', 'admin', 'raw']) {
+    for (const t of ['overview', 'timeline', 'notes', 'points', 'tasks', 'meds', 'log', 'rewards', 'wardrobe', 'settings', 'admin', 'raw']) {
       await adm.click(`.tab[data-tab="${t}"]`);
       await adm.waitForSelector(`.tab[data-tab="${t}"][aria-selected="true"]`);
     }
@@ -92,10 +92,39 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     ok('Terminal reports unknown users', /no user matches "nobody"/.test(await adm.textContent('#term-out')));
     await adm.fill('#cmd', 'help'); await adm.press('#cmd', 'Enter');
     ok('Terminal help lists commands', /points <email>/.test(await adm.textContent('#term-out')));
-    for (const v of ['activity', 'rewards', 'medicines', 'audit', 'setup']) { await adm.click(`a.nav[href="#/${v}"]`); await adm.waitForSelector('.crumbs:has-text("~/' + v + '")'); }
+    for (const v of ['insights', 'news', 'activity', 'rewards', 'medicines', 'audit', 'setup']) { await adm.click(`a.nav[href="#/${v}"]`); await adm.waitForSelector('.crumbs:has-text("~/' + v + '")'); }
     ok('Every admin page opens', true);
     await adm.click('a.nav[href="#/audit"]'); await adm.waitForSelector('.crumbs:has-text("~/audit")');
     ok('Admin log page shows changes', /task\.edit/.test(await adm.textContent('.main')));
+
+    /* ---------- insights, tags, notes, timeline, announcements ---------- */
+    await adm.click('a.nav[href="#/insights"]'); await adm.waitForSelector('.crumbs:has-text("~/insights")');
+    await shot(adm, 'admin-insights');
+    const ins = await adm.textContent('.main');
+    ok('Insights shows the funnel, active users and retention', /Signed up/.test(ins) && /Did a first task/.test(ins) && /Weekly retention/.test(ins) && (await adm.locator('svg.chart rect').count()) === 30);
+    ok('Insights counts today\'s active user', (await adm.textContent('.stat b')) === '1');
+    await adm.keyboard.press('Control+k');
+    ok('Ctrl+K focuses the command bar', await adm.evaluate(() => document.activeElement.id === 'cmd'));
+    await adm.fill('#cmd', 'tag priya vip'); await adm.press('#cmd', 'Enter');
+    await adm.waitForFunction(() => /tags: vip/.test(document.getElementById('term-out').textContent));
+    await adm.click('a.nav[href="#/users"]'); await adm.waitForSelector('.crumbs:has-text("~/users")');
+    ok('Users list shows the tag and streak', /#vip/.test(await adm.textContent('tbody')) && /🔥\d+/.test(await adm.textContent('tbody')));
+    await adm.selectOption('#utag', 'vip');
+    ok('Users can be filtered by tag', (await adm.locator('tbody tr.click').count()) === 1);
+    await adm.click('tr.click'); await adm.waitForSelector('.u-head');
+    await adm.click('.tab[data-tab="notes"]');
+    await adm.fill('#note-in', 'Prefers reminders in Hindi'); await adm.click('#note-save');
+    await adm.waitForFunction(() => /Last saved/.test(document.getElementById('u-body').textContent));
+    d = await db(adm);
+    ok('Private note and tags are saved', d.tables.momentum_admin_notes.length === 1 && d.tables.momentum_admin_notes[0].note === 'Prefers reminders in Hindi' && d.tables.momentum_admin_notes[0].tags.join() === 'vip');
+    await adm.click('.tab[data-tab="timeline"]');
+    const tl = await adm.textContent('#u-body');
+    ok('Timeline merges sign-up, points and admin actions', /Signed up/.test(tl) && /15-minute walk/.test(tl) && /Admin points by admin@test\.dev/.test(tl), tl.slice(0, 120));
+    await adm.click('a.nav[href="#/news"]'); await adm.waitForSelector('.crumbs:has-text("~/news")');
+    await adm.fill('#news-form input[name="title"]', 'New: streak freezes'); await adm.fill('#news-form textarea[name="body"]', 'Protect your streak on busy days.');
+    await adm.click('#news-form button[type="submit"]');
+    await adm.waitForSelector('.pill.ok:has-text("live")');
+    ok('Announcement is sent and listed as live', /New: streak freezes/.test(await adm.textContent('.main')));
 
     /* ---------- the user's app picks up the admin changes ---------- */
     await app.goto(BASE + '/index.html#today'); await app.reload();
@@ -104,6 +133,12 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await app.waitForFunction(() => window.Momentum && Momentum.Today && Momentum.Today.brain);
     const st = await app.evaluate(() => ({ pts: Momentum.Store.state.points, plan: Momentum.Store.state.plan.id, h: Momentum.Store.state.history[0].label, t: Momentum.Store.state.tasks.find(t => t.id === 't-read').title }));
     ok('User\'s app adopts the admin changes', st.pts === 1360 && st.plan === 'plus' && st.h === 'Thanks for testing' && st.t === 'Read 5 pages', JSON.stringify(st));
+    await app.waitForSelector('#announce .announce', { timeout: 6000 });
+    ok('App shows the announcement banner', /New: streak freezes/.test(await app.textContent('#announce')));
+    await app.click('#announce button');
+    await app.waitForFunction(() => !document.querySelector('#announce .announce'));
+    await app.reload(); await app.waitForTimeout(1200);
+    ok('A dismissed announcement stays hidden', !(await app.$('#announce .announce')));
     await app.click('.task[data-id="t-water"] .check');
     await app.waitForFunction(() => JSON.parse(localStorage.getItem('mockdb')).tables.momentum_users[0].points === 1360 + 15, null, { timeout: 8000 });
     ok('User keeps syncing after an admin change (Plus 1.5×)', true);

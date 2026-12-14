@@ -103,6 +103,33 @@
     }));
   }
 
+  /* Announcements sent from the admin console: a banner on Today, dismissible. */
+  let notes = [];
+  async function loadAnnouncements() {
+    if (!sb) return;
+    try {
+      const { data, error } = await sb.from('momentum_announcements').select('*').eq('active', true).order('at', { ascending: false }).limit(5);
+      if (error || !data) return;
+      notes = data; renderAnnouncements();
+    } catch (e) { /* offline */ }
+  }
+  function renderAnnouncements() {
+    const host = document.getElementById('announce'); if (!host) return;
+    const plan = (S().plan || {}).id || 'basic', gone = S().dismissed || [];
+    const n = notes.find(a => !gone.includes(a.id) && (!a.audience || a.audience === 'all' || a.audience === plan));
+    host.innerHTML = '';
+    if (!n) return;
+    const el = M.util.el('div', { class: 'announce', role: 'status' });
+    el.innerHTML = '<span aria-hidden="true">📣</span><div><b></b><p></p></div><button class="btn btn-ghost btn-sm" type="button">Got it</button>';
+    el.querySelector('b').textContent = n.title || 'News from MOMENTUM';
+    el.querySelector('p').textContent = n.body || '';
+    el.querySelector('button').addEventListener('click', () => { M.Store.update(s => { s.dismissed = (s.dismissed || []).concat(n.id).slice(-50); }); renderAnnouncements(); });
+    host.appendChild(el);
+  }
+  C.loadAnnouncements = loadAnnouncements;
+  setTimeout(loadAnnouncements, 600);
+  M.bus.on('plan', renderAnnouncements);
+
   M.bus.on('store', () => C.schedule());
   M.bus.on('points', () => C.schedule());
   document.addEventListener('visibilitychange', () => { if (!sb || !user) return; if (document.hidden) C.push(); else pullAdminEdits().catch(() => {}); });
