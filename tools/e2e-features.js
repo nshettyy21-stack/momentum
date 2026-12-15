@@ -111,7 +111,7 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
     await p.waitForSelector('#study-panel:not([hidden])', { timeout: 5000 }).catch(() => {});
     ok('Study: panel opens after fresh reload', await p.evaluate(() => !document.getElementById('study-panel').hidden));
     await shot(p, 'study-ready');
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 9; i++) {
       await p.click('#sp-start');
       await p.click('.task[data-id="t-read"] .check').catch(() => {});
       await p.click(`#study-panel [data-out="${i === 2 ? 'hint' : i === 4 ? 'fail' : 'done'}"]`);
@@ -124,12 +124,12 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
     await shot(p, 'study-sus');
     await p.click('.sus button[type="submit"]'); await p.waitForTimeout(200);
     const sess = await p.evaluate(() => Momentum.Store.state.study.sessions);
-    ok('Study: session saved with 6 tasks', sess.length === 1 && sess[0].results.length === 6);
+    ok('Study: session saved with 9 tasks', sess.length === 1 && sess[0].results.length === 9);
     ok('Study: SUS scored correctly (all best answers = 100)', sess[0].sus === 100, String(sess[0].sus));
     ok('Study: taps counted during tasks', sess[0].results[0].taps >= 1, String(sess[0].results[0].taps));
     ok('Study: outcomes recorded', sess[0].results[2].outcome === 'hint' && sess[0].results[4].outcome === 'fail');
     const csv = await p.evaluate(() => Momentum.Study.toCSV());
-    ok('Study: CSV export has header + 6 rows, quotes escaped', csv.split('\n').length === 7 && /"Liked the tiny version, said ""makes it less scary"""/.test(csv));
+    ok('Study: CSV export has header + 9 rows, quotes escaped', csv.split('\n').length === 10 && /"Liked the tiny version, said ""makes it less scary"""/.test(csv));
     ok('Study: SUS formula check (mixed answers)', (await p.evaluate(() => Momentum.Study.susScore([4, 2, 4, 2, 4, 2, 4, 2, 4, 2]))) === 75);
     await p.evaluate(() => { Momentum.UI.closeSheet(); location.hash = '#account'; }); await p.waitForTimeout(200);
     await shot(p, 'study-account');

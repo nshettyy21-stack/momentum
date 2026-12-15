@@ -13,8 +13,11 @@
     { id: 'T2', title: 'Complete a task', text: 'You just drank a glass of water. Record it in the app.' },
     { id: 'T3', title: 'Postpone kindly', text: 'You don\'t feel like going for your walk right now. Use the app to make it easier, or move it.' },
     { id: 'T4', title: 'Medicines', text: 'Log your morning blood pressure tablet as taken. Then record that you forgot your Vitamin D.' },
-    { id: 'T5', title: 'Redeem points', text: 'Use your points to get a discount on a lunch thali.' },
-    { id: 'T6', title: 'Choose a plan', text: 'Find out what the Plus plan adds, and decide which plan suits you.' }
+    { id: 'T5', title: 'Mood', text: 'Tell the app how you are feeling today, then find what MOMO has noticed about your mood.' },
+    { id: 'T6', title: 'Start a challenge', text: 'Start a 7-day challenge you think you could really finish this week.' },
+    { id: 'T7', title: 'Refill', text: 'You just bought 30 more Vitamin D capsules. Update the app.' },
+    { id: 'T8', title: 'Redeem points', text: 'Use your points to get a discount on a lunch thali.' },
+    { id: 'T9', title: 'Report and share', text: 'Your doctor\'s appointment is tomorrow. Make a report to show them, then share your week with someone in your family.' }
   ];
   const SUS = [
     'I think that I would like to use this app frequently.',
@@ -45,7 +48,7 @@
     const box = $('study-body');
     const ss = st().sessions;
     const next = 'P' + (ss.length + 1);
-    box.innerHTML = `<p class="muted">For running moderated user tests (6 tasks, about 20 minutes). Times, taps, ease ratings and the SUS questionnaire are recorded on this device.</p>
+    box.innerHTML = `<p class="muted">For running moderated user tests (9 tasks, about 30 minutes). Times, taps, ease ratings and the SUS questionnaire are recorded on this device.</p>
       <form class="stack" id="study-form">
         <div class="field-row">
           <div class="field"><label for="st-pid">Participant ID</label><input id="st-pid" type="text" maxlength="12" value="${next}" required></div>
@@ -140,7 +143,7 @@
         renderPanel();
       });
     } else if (a.phase === 'sus') {
-      p.innerHTML = head + `<p class="sp-task"><b>All 6 tasks done.</b> Hand the phone to the participant for a 10-question survey.</p><button class="btn btn-primary btn-sm" type="button" id="sp-sus">Open survey</button>`;
+      p.innerHTML = head + `<p class="sp-task"><b>All ${TASKS.length} tasks done.</b> Hand the phone to the participant for a 10-question survey.</p><button class="btn btn-primary btn-sm" type="button" id="sp-sus">Open survey</button>`;
       $('sp-sus').addEventListener('click', susSheet);
     }
     const mn = $('sp-min');
