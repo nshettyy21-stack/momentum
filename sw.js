@@ -1,7 +1,7 @@
 /* MOMENTUM service worker: offline support for the installed app.
    App files: network first (so every release shows up straight away), cached copy when offline.
    Google Fonts: cached after first use. The MOMO chat API is never cached. */
-const CACHE = 'momentum-v8';
+const CACHE = 'momentum-v9';
 const CORE = ['./index.html', './css/app.css', './css/momo.css', './css/glass.css', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', e => {
@@ -30,16 +30,18 @@ self.addEventListener('fetch', e => {
   }));
 });
 // Phone notifications sent by the momentum-push function (dose and task reminders, streak nudge, announcements)
-// and "MOMENTUM support replied" (tag support-<ticket>; skipped while the app is open in front of you)
+// and "MOMENTUM support replied" (tag support-<ticket>).
+// Every push always shows a notification: iPhone switches push off for a site after a few silent ones.
+// If that chat is already open in front of the person, the app closes the notification straight away.
 self.addEventListener('push', e => {
   let m = {}; try { m = e.data ? e.data.json() : {}; } catch (err) { m = { title: 'MOMENTUM', body: e.data ? e.data.text() : '' }; }
   e.waitUntil((async () => {
-    if (String(m.tag || '').startsWith('support-')) {
+    const tag = String(m.tag || '');
+    await self.registration.showNotification(m.title || 'MOMENTUM', { body: m.body || '', tag: tag || undefined, renotify: tag.startsWith('support-'), icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: m.url || './index.html#today' } });
+    if (tag.startsWith('support-')) {
       const ws = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      const seen = ws.find(w => w.visibilityState === 'visible' && w.focused);
-      if (seen) { seen.postMessage({ type: 'support-reply', url: m.url }); return; }
+      ws.forEach(w => w.postMessage({ type: 'support-reply', url: m.url, tag }));
     }
-    await self.registration.showNotification(m.title || 'MOMENTUM', { body: m.body || '', tag: m.tag || undefined, renotify: String(m.tag || '').startsWith('support-'), icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: m.url || './index.html#today' } });
   })());
 });
 self.addEventListener('notificationclick', e => {

@@ -85,7 +85,7 @@
       try { if (await pullAdminEdits()) return; await sb.from(TABLE).upsert(row()); } catch (e) { /* offline */ } finally { busy = false; }
     },
     schedule() { if (!sb || !user) return; clearTimeout(timer); timer = setTimeout(C.push, 1500); },
-    async logOut() { if (sb) { try { await C.push(); await sb.auth.signOut(); } catch (e) { /* ignore */ } } user = null; renderAccount(); },
+    async logOut() { if (sb) { try { await C.push(); if (M.PWA && M.PWA.forgetPhone) await M.PWA.forgetPhone(); await sb.auth.signOut(); } catch (e) { /* ignore */ } } user = null; renderAccount(); },
     async deleteMine() {
       if (sb && user) {
         try { // proof photos and the points record (records of paid rewards stay, see Privacy)

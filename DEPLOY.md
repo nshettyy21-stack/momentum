@@ -37,7 +37,7 @@ It also switches on **verified points**: the points ledger, timers, the reward l
 
 It also adds **custom roles** and **approvals**. Everyone already on your admin list becomes an **owner**.
 
-Also **redeploy the `momentum-push` function** with the new code from Setup → Copy function code; it now also sends support-reply notifications and test notifications. The SQL also makes closed support chats final (no new messages, no reopening). It now deletes proof photos after 30 days.
+Also **redeploy the `momentum-push` function** with the new code from Setup → Copy function code; it now also sends support-reply notifications and test notifications. The SQL also makes closed support chats final (no new messages, no reopening). It also uses the database clock for chat times (a phone or PC with a wrong clock made replies look already read, so no notification went out), adds "typing…", and lets a phone move to whichever account is signed in on it. It now deletes proof photos after 30 days.
 
 Then:
 - **Admin team:** add helpers there. They sign up on the console with that email.

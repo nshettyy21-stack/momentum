@@ -29,9 +29,8 @@ const rest = http.createServer((q, s) => {
     const u = new URL(q.url, 'http://x'), table = u.pathname.replace('/rest/v1/', '');
     if (!q.headers.apikey) { s.writeHead(401); return s.end('no key'); }
     // Supabase Auth: who is this login? (only the test user's token is valid)
-    if (u.pathname === '/auth/v1/user') { if (q.headers.authorization === 'Bearer user1-jwt') { s.setHeader('Content-Type', 'application/json'); return s.end(JSON.stringify({ id: '11111111-1111-1111-1111-111111111111' })); } s.writeHead(401); return s.end('{}'); }
-    // the support check: only a support person's own login says yes
-    if (table === 'rpc/is_momentum_staff') { s.setHeader('Content-Type', 'application/json'); return s.end(JSON.stringify(q.headers.authorization === 'Bearer staff-jwt')); }
+    const logins = { 'Bearer user1-jwt': '11111111-1111-1111-1111-111111111111', 'Bearer staff-jwt': '99999999-9999-9999-9999-999999999999' };
+    if (u.pathname === '/auth/v1/user') { const id = logins[q.headers.authorization]; if (id) { s.setHeader('Content-Type', 'application/json'); return s.end(JSON.stringify({ id })); } s.writeHead(401); return s.end('{}'); }
     const rows = T[table]; if (!rows) { s.writeHead(404); return s.end('no table ' + table); }
     const params = [...u.searchParams.entries()];
     const hit = filt(rows, params);
@@ -145,7 +144,7 @@ const hm = mins => { mins = ((mins % 1440) + 1440) % 1440; return String(Math.fl
     ok('Running again does not repeat it', pushes.length === b2 + 1);
     // a new reply, and the admin console asks for it straight away
     Object.assign(T.momentum_tickets.find(t => t.id === 5), { updated_at: iso(1000) });
-    ok('Only support staff can ask for an instant send', (await fetch(F, { method: 'POST', body: JSON.stringify({ kind: 'support' }), headers: { 'Content-Type': 'application/json' } })).status === 403
+    ok('An instant send needs a real login', (await fetch(F, { method: 'POST', body: JSON.stringify({ kind: 'support' }), headers: { 'Content-Type': 'application/json' } })).status === 403
       && (await fetch(F, { method: 'POST', body: JSON.stringify({ kind: 'support' }), headers: { 'Content-Type': 'application/json', Authorization: 'Bearer someone-else' } })).status === 403);
     const r4 = await (await fetch(F, { method: 'POST', body: JSON.stringify({ kind: 'support' }), headers: { 'Content-Type': 'application/json', Authorization: 'Bearer staff-jwt' } })).json();
     ok('The admin console\'s instant send delivers the new reply', r4.supportSent === 1 && pushes.length === b2 + 2, JSON.stringify(r4));
@@ -154,6 +153,19 @@ const hm = mins => { mins = ((mins % 1440) + 1440) % 1440; return String(Math.fl
     const b3 = pushes.length;
     const r5 = await (await fetch(F, { method: 'POST', body: JSON.stringify({ kind: 'test' }), headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user1-jwt' } })).json();
     ok('A test notification reaches your own phone (and nobody else\'s)', r5.sent === 1 && r5.phones === 1 && pushes.length === b3 + 1 && pushes[pushes.length - 1].path === '/sub/a', JSON.stringify(r5));
+    // the app's service worker: every push shows a notification (iPhone turns push off after silent ones)
+    {
+      const vm = require('vm'), handlers = {}, shown = [], posted = [];
+      const client = { visibilityState: 'visible', focused: true, postMessage: m => posted.push(m) };
+      const self = { addEventListener: (t, f) => { handlers[t] = f; }, registration: { showNotification: async (title, o) => { shown.push({ title, ...o }); } }, clients: { matchAll: async () => [client], claim: async () => {} }, skipWaiting: () => {}, location: { origin: 'http://x' } };
+      vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8'), { self, caches: {}, fetch: async () => ({}), URL, Promise, console });
+      const fire = async m => { let p; handlers.push({ data: { json: () => m, text: () => '' }, waitUntil: x => { p = x; } }); await p; };
+      await fire({ title: '💬 MOMENTUM support replied', body: 'Hi', tag: 'support-5', url: './index.html#chat=5' });
+      ok('Service worker shows a support notification even while the app is open', shown.length === 1 && shown[0].tag === 'support-5' && shown[0].data.url === './index.html#chat=5', JSON.stringify(shown));
+      ok('…and tells the open app, so it refreshes the chat (and closes it if that chat is on screen)', posted.length === 1 && posted[0].type === 'support-reply' && posted[0].tag === 'support-5');
+      await fire({ title: 'Vitamin D · 08:00', body: '1 tablet', tag: 'dose-x' });
+      ok('Reminders are shown too', shown.length === 2 && shown[1].tag === 'dose-x');
+    }
     // streak nudge logic (pure function)
     fs.writeFileSync(path.join(tmp, 't.ts'), `import { dueReminders } from ${JSON.stringify('file://' + FN)};
 const now = new Date('2026-12-14T14:35:00Z'); // 20:05 IST

@@ -10,6 +10,7 @@
   const sb = () => M.Cloud && M.Cloud.client;
   const me = () => M.Cloud && M.Cloud.user;
   let tickets = [], open = null, msgs = [], poll = null, bgPoll = null, available = true, shownState = "";
+  let typingSeen = { id: null, at: null }, typingUntil = 0, lastPing = 0;
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const when = t => { const d = new Date(t); const today = new Date().toDateString() === d.toDateString(); return today ? d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); };
@@ -97,11 +98,33 @@
     const { data: t } = await sb().from('momentum_tickets').select('*').eq('id', open.id).maybeSingle();
     if (t) open = t;
     if (grew || !$('sup-thread').childElementCount || (t && (t.status + t.rating) !== shownState)) drawThread();
-    if (t && unread(t)) await sb().from('momentum_tickets').update({ user_seen_at: new Date().toISOString() }).eq('id', open.id);
-    $('sup-status').textContent = open.status === 'closed' ? 'Solved and closed' : 'The team usually replies within a day';
+    // only counts as read when the chat is really on screen (not in a locked phone's background)
+    if (t && unread(t) && !document.hidden) await sb().from('momentum_tickets').update({ user_seen_at: new Date().toISOString() }).eq('id', open.id);
+    if (!document.hidden) closeShown(open.id);
+    // "typing…": shown for a few seconds whenever the team's typing mark changes (no clocks compared)
+    const tk = t && t.admin_typing_at;
+    if (tk && typingSeen.id === open.id && typingSeen.at !== null && tk !== typingSeen.at && !grew) typingUntil = Date.now() + 7000;
+    if (grew && msgs.length && msgs[msgs.length - 1].from_admin) typingUntil = 0;
+    typingSeen = { id: open.id, at: tk || '' };
+    const typing = open.status !== 'closed' && Date.now() < typingUntil;
+    $('sup-status').textContent = open.status === 'closed' ? 'Solved and closed' : typing ? 'MOMENTUM support is typing…' : 'The team usually replies within a day';
+    $('sup-status').classList.toggle('sup-typing', typing);
     // a closed chat stays closed: no more writing here (start a new chat instead)
     $('sup-compose').hidden = open.status === 'closed';
     if ($('sup-push') && open.status === 'closed') $('sup-push').hidden = true;
+  }
+  /* a support notification for a chat that is already open on screen is closed straight away */
+  function closeShown(id) {
+    try {
+      if (!navigator.serviceWorker || !navigator.serviceWorker.getRegistration) return;
+      navigator.serviceWorker.getRegistration().then(r => r && r.getNotifications && r.getNotifications({ tag: 'support-' + id })).then(ns => (ns || []).forEach(n => n.close())).catch(() => {});
+    } catch (e) { /* ignore */ }
+  }
+  /* tell the team "typing…" (at most every 3 seconds) */
+  function typingPing() {
+    if (!open || open.status === 'closed' || Date.now() - lastPing < 3000) return;
+    lastPing = Date.now();
+    sb().from('momentum_tickets').update({ user_typing_at: new Date().toISOString() }).eq('id', open.id).then(() => {}, () => {});
   }
   function drawThread() {
     const th = $('sup-thread');
@@ -168,7 +191,7 @@
   }
   function openChat(t) {
     if (!t) return;
-    open = t; msgs = [];
+    open = t; msgs = []; typingSeen = { id: null, at: null }; typingUntil = 0;
     let p = $('support-panel');
     if (!p) {
       p = U().el('div', { id: 'support-panel', class: 'sup-panel', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sup-title' });
@@ -179,6 +202,7 @@
       $('sup-back').addEventListener('click', closeChat);
       p.addEventListener('keydown', e => { if (e.key === 'Escape') closeChat(); });
       $('sup-text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('sup-compose').requestSubmit(); } });
+      $('sup-text').addEventListener('input', () => { if ($('sup-text').value.trim()) typingPing(); });
       $('sup-compose').addEventListener('submit', async e => {
         e.preventDefault();
         const body = $('sup-text').value.trim(); if (!body || !open) return;
@@ -207,12 +231,12 @@
   async function refresh() { await loadTickets(); render(); badge(); }
 
   M.Support = {
-    EMAIL, refresh, openChat, newTicket, get tickets() { return tickets; },
+    EMAIL, refresh, openChat, newTicket, get tickets() { return tickets; }, get openId() { return open ? open.id : null; },
     init() {
       render();
       setTimeout(refresh, 1200);
       clearInterval(bgPoll); bgPoll = setInterval(() => { if (!document.hidden && !open) refresh(); }, 45000);
-      document.addEventListener('visibilitychange', () => { if (!document.hidden && !open) refresh(); });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (open) loadMsgs(); else refresh(); });
       M.bus.on('account', refresh);
       window.addEventListener('hashchange', () => { if (/^#chat=/.test(location.hash)) openFromHash(); });
       if (/^#chat=/.test(location.hash)) setTimeout(openFromHash, 1400);

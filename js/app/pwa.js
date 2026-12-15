@@ -71,18 +71,39 @@
         if (sub) { await sb.from('momentum_push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
         pushOn = false; renderNote(); renderBox(); return;
       }
-      if (!sub) {
-        const res = await fetch(M.Cloud.url + '/functions/v1/momentum-push?key');
-        if (!res.ok) throw new Error('push not set up');
-        const { publicKey } = await res.json();
-        if (!publicKey) throw new Error('no key');
-        sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
+      const res = await fetch(M.Cloud.url + '/functions/v1/momentum-push?key');
+      if (!res.ok) throw new Error('push not set up');
+      const { publicKey } = await res.json();
+      if (!publicKey) throw new Error('no key');
+      const key = b64ToBytes(publicKey);
+      // a subscription made with an older server key can never receive anything: make a new one
+      if (sub && sub.options && sub.options.applicationServerKey) {
+        const had = new Uint8Array(sub.options.applicationServerKey);
+        if (had.length !== key.length || had.some((x, i) => x !== key[i])) { try { await sub.unsubscribe(); } catch (e) { /* ignore */ } sub = null; }
       }
+      if (!sub) sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
       const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || 'Asia/Kolkata';
-      const { error } = await sb.from('momentum_push_subs').upsert({ endpoint: sub.endpoint, user_id: M.Cloud.user.id, sub: sub.toJSON(), tz }, { onConflict: 'endpoint' });
+      // claim the phone for whoever is signed in now (it may have been connected under another account before)
+      let { error } = await sb.rpc('momentum_claim_phone', { p_endpoint: sub.endpoint, p_sub: sub.toJSON(), p_tz: tz });
+      if (error) ({ error } = await sb.from('momentum_push_subs').upsert({ endpoint: sub.endpoint, user_id: M.Cloud.user.id, sub: sub.toJSON(), tz }, { onConflict: 'endpoint' }));
       pushOn = !error; pushErr = error ? error.message : '';
     } catch (e) { pushOn = false; pushErr = e && e.message || 'failed'; }
     renderNote(); renderBox();
+  }
+
+  /** Logging out: this phone stops getting that person's notifications. */
+  async function forgetPhone() {
+    try {
+      if (web && 'serviceWorker' in navigator && 'PushManager' in window) {
+        const r = reg || await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('no sw')), 3000))]);
+        const sub = r && await r.pushManager.getSubscription();
+        if (sub) {
+          if (M.Cloud && M.Cloud.client && M.Cloud.user) { try { await M.Cloud.client.from('momentum_push_subs').delete().eq('endpoint', sub.endpoint); } catch (e) { /* ignore */ } }
+          await sub.unsubscribe();
+        }
+      }
+    } catch (e) { /* ignore */ }
+    pushOn = false; renderNote(); renderBox();
   }
 
   /* ---------- Settings → "Notifications on this phone": plain status, Allow, and a test ---------- */
@@ -136,11 +157,12 @@
     const n = $('notif-note');
     if (!S().settings.reminders) { n.hidden = true; return; }
     n.hidden = false;
+    // the "Notifications on this phone" box above explains permission and connection; this line just counts
+    const left = upcoming().length, txt = `${left} reminder${left === 1 ? '' : 's'} left for today.`;
+    if ($('notif-box')) { n.textContent = txt; n.hidden = !left; return; }
     if (!canNotify()) n.textContent = 'Reminders show inside the app. Open MOMENTUM from a web address (or install it) to get phone notifications.';
     else if (Notification.permission === 'denied') n.textContent = 'Notifications are blocked in your browser settings, so reminders show inside the app.';
-    else if (Notification.permission === 'granted' && pushOn) n.textContent = `Phone notifications are on, even when the app is closed. ${upcoming().length} reminder${upcoming().length === 1 ? '' : 's'} left for today.`;
-    else if (Notification.permission === 'granted') n.textContent = `Notifications are on while the app is open. ${upcoming().length} reminder${upcoming().length === 1 ? '' : 's'} left for today.` + (M.Cloud && M.Cloud.ready && !M.Cloud.user ? ' Log in to get them when the app is closed too.' : /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? ' On iPhone, add MOMENTUM to your Home Screen to get them when it is closed.' : '');
-    else n.textContent = 'Turn reminders off and on again to allow notifications.';
+    else n.textContent = (Notification.permission === 'granted' && pushOn ? 'Phone notifications are on, even when the app is closed. ' : 'Reminders show inside the app. ') + txt;
   }
 
   /** Ask to be notified about support replies (from the chat). Returns true when this phone will get them. */
@@ -155,7 +177,7 @@
   }
 
   M.PWA = {
-    upcoming, schedule, notify, syncPush, askSupportPush, allowNotifications, sendTest, renderBox, get pushOn() { return pushOn; },
+    upcoming, schedule, notify, syncPush, forgetPhone, askSupportPush, allowNotifications, sendTest, renderBox, get pushOn() { return pushOn; },
     get canNotify() { return canNotify(); },
     init() {
       if (web && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { reg = r; }).catch(() => {});
@@ -182,7 +204,12 @@
       if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', ev => {
         const d = ev.data || {};
         if (d.type === 'open' && d.url) { const h = (d.url.split('#')[1] || ''); if (h) location.hash = '#' + h; }
-        if (d.type === 'support-reply' && M.Support) M.Support.refresh();
+        if (d.type === 'support-reply' && M.Support) {
+          // the chat is already open in front of them: no need for the notification too
+          const id = (String(d.tag || '').match(/^support-(.+)$/) || [])[1];
+          if (id && !document.hidden && String(M.Support.openId) === id && reg && reg.getNotifications) reg.getNotifications({ tag: d.tag }).then(ns => ns.forEach(n => n.close())).catch(() => {});
+          M.Support.refresh();
+        }
       });
       M.bus.on('store', () => { schedule(); });
       // re-plan just after midnight and whenever the app comes back to the front

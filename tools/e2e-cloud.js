@@ -215,13 +215,19 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await adm.click('a.nav[href="#/support"]'); await adm.waitForSelector('tr[data-t]');
     ok('Admin inbox shows the ticket with a "needs reply" badge', /Points missing/.test(await adm.textContent('.main')) && (await adm.textContent('#n-support')) === '1');
     await adm.click('tr[data-t]'); await adm.waitForSelector('#thread .msg');
-    await adm.fill('#reply-text', 'Added them back, sorry about that!'); await adm.press('#reply-text', 'Enter');
+    await adm.fill('#reply-text', 'Added them back, sorry about that!');
+    await app.waitForFunction(() => /support is typing/.test(document.getElementById('sup-status').textContent), null, { timeout: 9000 }).catch(() => {});
+    ok('The person sees "MOMENTUM support is typing…" while the team writes', /support is typing/.test(await app.textContent('#sup-status')), await app.textContent('#sup-status'));
+    await adm.press('#reply-text', 'Enter');
     await app.waitForFunction(() => /Added them back/.test(document.getElementById('sup-thread').textContent), null, { timeout: 9000 });
     ok('The reply shows up live in the user\'s chat', true);
     await adm.waitForTimeout(200);
     ok('Replying asks the server to notify their phone straight away', ((await db(adm)).fnCalls || []).some(c => c.name === 'momentum-push' && c.body && c.body.kind === 'support' && c.by === 'admin@test.dev'));
     await shot(app, 'app-support-chat'); await shot(adm, 'admin-support-ticket');
-    await app.fill('#sup-text', 'Thank you!'); await app.click('#sup-reply');
+    await app.fill('#sup-text', 'Thank you!');
+    await adm.waitForSelector('#sup-typing:not([hidden])', { timeout: 9000 }).catch(() => {});
+    ok('The team sees "Priya is typing…" while the person writes', /Priya is typing/.test(await adm.textContent('#sup-typing')), await adm.textContent('#sup-typing'));
+    await app.click('#sup-reply');
     await adm.waitForFunction(() => /Thank you!/.test(document.getElementById('thread').textContent), null, { timeout: 9000 });
     ok('The user\'s answer shows up live for the admin', true);
     // introduce myself: the name only appears when this button is pressed

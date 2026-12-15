@@ -162,6 +162,11 @@
     function rpc(name, args) {
       if (name === 'is_momentum_admin') return ok(isAdmin());
       const d = db();
+      if (name === 'momentum_claim_phone') {
+        const u = cur(); if (!u) return fail('Log in first.');
+        d.tables.momentum_push_subs = (d.tables.momentum_push_subs || []).filter(r => r.endpoint !== args.p_endpoint);
+        d.tables.momentum_push_subs.push({ endpoint: args.p_endpoint, user_id: u.id, sub: args.p_sub, tz: args.p_tz || 'Asia/Kolkata' }); save(d); return ok(null);
+      }
       if (name === 'momentum_my_role') return d.rev ? ok(isAdmin() ? 'admin' : isTeam() ? 'support' : null) : fail('Could not find the function public.momentum_my_role in the schema cache');
       if (/^momentum_(my_access|staff_users|reveal|request_approval|decide)$/.test(name) && !d.rev) return fail('Could not find the function public.' + name + ' in the schema cache');
       if (name === 'momentum_my_access') {
