@@ -455,6 +455,9 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await shot(adm, 'admin-setup');
 
     /* ---------- deleting the account removes the points record and photos ---------- */
+    // the admin edited this account above, so the app reloads itself once to pick that up: wait for it to settle
+    await app.goto(BASE + '/index.html#today'); await app.waitForTimeout(1800);
+    await app.waitForFunction(() => window.Momentum && Momentum.Cloud && Momentum.Cloud.user, null, { timeout: 8000 });
     const uidP = await app.evaluate(() => Momentum.Cloud.user.id);
     await app.evaluate(() => Momentum.Cloud.deleteMine());
     d = await db(app);

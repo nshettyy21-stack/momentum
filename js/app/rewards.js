@@ -160,10 +160,11 @@
     M.UI.sheet(r.kind === 'food' ? 'Enjoy your meal!' : 'Reward claimed', { node });
   }
 
-  function render() { renderHead(); renderFilters(); renderGrid(); renderHistory(); }
+  let lastRender = 0;
+  function render() { lastRender = performance.now(); renderHead(); renderFilters(); renderGrid(); renderHistory(); }
 
   M.Rewards = {
     REWARDS,
-    init() { M.bus.on('points', render); M.bus.on('store', render); M.bus.on('plan', render); M.bus.on('ledger', render); render(); }
+    init() { const soon = U.batch(render, 'rewards', () => lastRender); ['points', 'store', 'plan', 'ledger'].forEach(e => M.bus.on(e, soon)); render(); }
   };
 })(window.Momentum = window.Momentum || {});

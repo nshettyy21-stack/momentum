@@ -23,7 +23,7 @@
     momo = new M.MomoCharacter($('duo-momo'), { outfit: S().wardrobe.equipped, label: 'MOMO, your companion. Tap or stroke me.' });
     brain = new M.MomoBrain(momo, {
       host: null, autoSleep: true, idleChatter: true,
-      onSay: t => { const l = $('momo-line'); l.textContent = t; l.classList.remove('pop'); void l.offsetWidth; l.classList.add('pop'); },
+      onSay: t => { const l = $('momo-line'); l.textContent = t; U.replay(l, 'pop'); },
       suggest: () => { const t = suggestion(); return t ? { title: t.title, minutes: t.size === 'l' ? 20 : t.size === 'm' ? 10 : 2 } : null; }
     });
     applyCompanion();
@@ -170,7 +170,9 @@
     $('week-total').textContent = `${week.toLocaleString('en-IN')} pts ≈ ${E.fmtINR(E.rupees(week))}`;
   }
 
+  let lastRender = 0;
   function render() {
+    lastRender = performance.now();
     $('today-date').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
     $('today-hello').textContent = { morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening', night: 'Still up?' }[U.timeOfDay()];
     $('sample-note').hidden = !S().sample;
@@ -322,8 +324,8 @@
         if (a === 'take') takeDose(key); else if (a === 'skip') skipDose(key); else if (a === 'undo') undo('dose', key);
         else if (a === 'photo' && M.Ledger) M.Ledger.photo(M.Ledger.ref('dose', key)).then(render);
       });
-      M.bus.on('store', render);
-      M.bus.on('ledger', renderDoses);
+      M.bus.on('store', U.batch(render, 'today', () => lastRender));
+      M.bus.on('ledger', U.batch(renderDoses, 'today'));
       render();
       setInterval(() => { if (!document.hidden) renderDoses(); }, 60000);
     },

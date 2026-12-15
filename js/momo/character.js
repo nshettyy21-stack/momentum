@@ -210,8 +210,12 @@
       this.setReducedMotion(this.opts.reducedMotion);
       this.setOutfit(this.opts.outfit);
       this.setEmotion(this.opts.emotion, { instant: true, silent: true });
-      if (!this.opts.static) { this._loop = this.loop.bind(this); this._last = performance.now(); requestAnimationFrame(this._loop); }
-      else this.render(performance.now());
+      if (!this.opts.static) {
+        this._loop = this.loop.bind(this);
+        if ('IntersectionObserver' in window) { this._io = new IntersectionObserver(es => { this._onScreen = es[es.length - 1].isIntersecting; this._kick(); }); this._io.observe(this.svg); }
+        this._vis = () => this._kick(); document.addEventListener('visibilitychange', this._vis);
+        this._kick();
+      } else this.render(performance.now());
     }
 
     on(evt, fn) { (this.listeners[evt] = this.listeners[evt] || []).push(fn); }
@@ -269,8 +273,10 @@
     applyLoops(anim, armL, armR, legs, sprout, partial) {
       const d = this.svg.dataset;
       const a = anim || 'breathe';
-      if (d.anim === a && (a === 'shock' || a === 'jelly' || a === 'grump')) { d.anim = 'none'; void this.svg.getBoundingClientRect(); }
+      const again = d.anim === a && (a === 'shock' || a === 'jelly' || a === 'grump');
       d.anim = a;
+      // play a one-off reaction again without forcing a page layout
+      if (again) this.svg.querySelectorAll('.m-anim').forEach(e => (e.getAnimations ? e.getAnimations() : []).forEach(x => { x.cancel(); x.play(); }));
       if (!partial || armL !== undefined) d.armL = armL || '';
       if (!partial || armR !== undefined) d.armR = armR || '';
       if (!partial || legs !== undefined) d.legs = legs || '';
@@ -280,7 +286,7 @@
 
     setProps(list) {
       const all = { cape: 'propCape', headband: 'propHeadband', vein: 'propVein', cloud: 'propCloud', orbit: 'propOrbit', zbubble: 'propBubble' };
-      for (const k in all) this.r[all[k]].style.opacity = list.indexOf(k) >= 0 ? 1 : 0;
+      for (const k in all) { const on = list.indexOf(k) >= 0; this.r[all[k]].style.opacity = on ? 1 : 0; this.r[all[k]].style.display = on ? '' : 'none'; }
     }
 
     /** Walking overrides loops without forgetting the emotion. dir: -1 left, 1 right, 0 stop. */
@@ -324,12 +330,18 @@
     setActive(on) {
       if (this.active === on) return;
       this.active = on;
-      if (on && !this.opts.static) { this._last = performance.now(); requestAnimationFrame(this._loop); }
+      this._kick();
+    }
+    /** Runs the frame loop only while MOMO is active, on screen and the app is in front. */
+    _kick() {
+      const run = this.active && this._onScreen !== false && !document.hidden && !this.opts.static;
+      this.svg.classList.toggle('m-paused', !run);
+      if (run && !this._running) { this._running = true; this._last = performance.now(); requestAnimationFrame(this._loop); }
     }
 
     clearTimers() { this.timers.forEach(clearTimeout); this.timers = []; clearInterval(this.fxTimer); this.fxTimer = null; }
 
-    destroy() { this.active = false; this.clearTimers(); this.svg.remove(); }
+    destroy() { this.active = false; this.clearTimers(); if (this._io) this._io.disconnect(); if (this._vis) document.removeEventListener('visibilitychange', this._vis); this.svg.remove(); }
 
     /** Emits n particles of a type near the relevant body part. */
     emit(type, n) {
@@ -375,7 +387,11 @@
 
     /* ---------------- frame loop ---------------- */
     loop(now) {
-      if (!this.active) return;
+      if (!this.active || this._onScreen === false || document.hidden) { this._running = false; return; }
+      // calm MOMO (just looking around) is drawn ~24 times a second; anything lively gets every frame
+      const calm = this._settled && now >= this.talkUntil && !this.chewing && !this.walkDir && !this.lookFollow && this.blink < 0.01;
+      if (calm && now - (this._drawn || 0) < 41) { requestAnimationFrame(this._loop); return; }
+      this._drawn = now;
       const dt = Math.min(0.05, (now - this._last) / 1000);
       this._last = now;
       this.step(now, dt);
@@ -388,6 +404,10 @@
       for (const p in this.faceT) this.face[p] = lerp(this.face[p], this.faceT[p], k);
       const kp = 1 - Math.pow(this.reduced ? 0.0005 : 0.01, dt);
       for (const p in this.poseT) this.pose[p] = lerp(this.pose[p], this.poseT[p], kp);
+      let far = 0;
+      for (const p in this.faceT) far = Math.max(far, Math.abs(this.face[p] - this.faceT[p]));
+      for (const p in this.poseT) far = Math.max(far, Math.abs(this.pose[p] - this.poseT[p]));
+      this._settled = far < 0.03;
 
       // look target: emotion override > walking direction > pointer follow > gentle saccades
       let lt;
@@ -422,7 +442,14 @@
 
     render(now) {
       const f = this.face, p = this.pose, r = this.r;
-      const at = (n, k, v) => n.setAttribute(k, v);
+      // only touch what changed; hidden parts are taken out (so their own animations stop too)
+      const memo = this._memo || (this._memo = new WeakMap());
+      const at = (n, k, v) => {
+        let m = memo.get(n); if (!m) { m = {}; memo.set(n, m); }
+        v = String(v); if (m[k] === v) return; m[k] = v;
+        n.setAttribute(k, v);
+        if (k === 'opacity') { const off = parseFloat(v) <= 0.001; if (m.off !== off) { m.off = off; if (off) n.setAttribute('display', 'none'); else n.removeAttribute('display'); } }
+      };
       now = now || performance.now();
 
       // pose

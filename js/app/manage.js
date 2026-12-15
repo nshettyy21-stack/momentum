@@ -152,8 +152,9 @@
         resetMedForm(); render();
       });
       timeInputs();
-      M.bus.on('store', render);
-      M.bus.on('plan', render);
+      const soon = U.batch(render, 'tasks');
+      M.bus.on('store', soon);
+      M.bus.on('plan', soon);
       render();
     }
   };

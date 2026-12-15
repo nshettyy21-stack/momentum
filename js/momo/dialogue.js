@@ -159,11 +159,15 @@
       }
       this.momo.talk(Math.min(2200, text.length * 28));
       this.hideT = setTimeout(() => this.hide(), dur);
-      requestAnimationFrame(this._tick);
+      this._posAt = 0; requestAnimationFrame(this._tick);
     }
     hide() { this.el.classList.remove('show'); this.visible = false; }
     position() {
       if (!this.visible) return;
+      // follow MOMO's head ~10 times a second: smooth enough, and far less layout work
+      const now = performance.now();
+      if (now - (this._posAt || 0) < 95) { requestAnimationFrame(this._tick); return; }
+      this._posAt = now;
       const p = this.momo.headClientPoint();
       const hr = this.host.getBoundingClientRect();
       if (p && hr.width) {

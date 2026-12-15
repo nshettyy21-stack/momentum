@@ -185,3 +185,24 @@
   :root.glass body::after { opacity: .4; }
 }
 @media print { :root.glass body::after { display: none; } }
+
+/* ---------- speed: the same look for much less work ----------
+   Live blur (backdrop-filter) is recomputed for every surface on every frame. Cards sit on a
+   still, already-soft background, so a slightly stronger tint looks the same without it.
+   Blur stays only where page content really scrolls or slides behind: the header, the tab bar,
+   pop-ups, toasts and the sticky headers of full-screen pages. The background no longer drifts. */
+:root.glass body::after { animation: none; transform: translateZ(0); }
+:root.glass .card, :root.glass .points-pill, :root.glass .chip:not([aria-pressed="true"]), :root.glass .dress-item,
+:root.glass .reward, :root.glass .plan, :root.glass .btn-ghost, :root.glass .plan-badge, :root.glass .sample-note,
+:root.glass .announce, :root.glass .set-group, :root.glass .dtile, :root.glass .acc-link, :root.glass .gear-btn {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root.glass { --glass: rgba(255, 255, 255, .62); --glass-soft: rgba(255, 255, 255, .5); }
+  @media (prefers-color-scheme: dark) { :root.glass:not([data-theme="light"]) { --glass: rgba(30, 38, 26, .7); --glass-soft: rgba(40, 50, 36, .55); } }
+  :root.glass[data-theme="dark"] { --glass: rgba(30, 38, 26, .7); --glass-soft: rgba(40, 50, 36, .55); }
+}
+/* the glass that keeps its blur uses a lighter one */
+:root.glass .tabs, :root.glass .sheet, :root.glass .toast, :root.glass .scratch-box, :root.glass .study-panel { -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); }
+/* nothing animates while it's off screen or the app is in the background */
+.m-paused, .m-paused * { animation-play-state: paused !important; }

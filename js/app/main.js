@@ -62,6 +62,7 @@
     if (view === 'account') M.Account.onShow();
     window.scrollTo(0, 0);
     if (M.Motion) { M.Motion.enterView(view); M.Motion.placeLens(true); }
+    M.bus.emit('view', view);
   }
 
   function renderHeader(bump) {
@@ -69,13 +70,13 @@
     if (M.Motion) M.Motion.countTo($('hdr-points'), st.points, n => n.toLocaleString('en-IN'));
     else $('hdr-points').textContent = st.points.toLocaleString('en-IN');
     $('hdr-worth').textContent = '≈ ' + E.fmtINR(E.rupees(st.points));
-    if (bump) { const p = $('points-pill'); p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); }
+    if (bump) U.replay($('points-pill'), 'bump');
   }
 
   function syncSound() { $('btn-sound').setAttribute('aria-pressed', String(!!S().sound)); $('p-sound').checked = !!S().sound; }
 
   function boot() {
-    applyTheme(); glassLight();
+    applyTheme(); applyMotion(); glassLight();
     // a caregiver opening a confirm link sees only that page
     const care = /^#care=([\w-]+)/.exec(location.hash);
     if (care) { M.Ledger.careView(care[1]); return; }
@@ -105,8 +106,9 @@
     });
     syncSound();
     M.bus.on('sound', syncSound);
-    M.bus.on('points', e => renderHeader(e.delta > 0));
-    M.bus.on('store', () => renderHeader(false));
+    let bump = false; const headerSoon = M.util.batch(() => { renderHeader(bump); bump = false; });
+    M.bus.on('points', e => { if (e.delta > 0) bump = true; headerSoon(); });
+    M.bus.on('store', headerSoon);
     renderHeader(false);
 
     window.addEventListener('hashchange', () => show(location.hash.slice(1)));

@@ -101,25 +101,32 @@
     const calm = document.documentElement.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const c = document.createElement('canvas'); c.className = 'snow'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c);
     const ctx = c.getContext('2d'); let W = 0, H = 0, raf = 0, last = 0;
-    const size = () => { const r = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * r; c.height = H * r; ctx.setTransform(r, 0, 0, r, 0, 0); };
+    // soft snow doesn't need extra pixels: draw at normal resolution, 30 times a second
+    const size = () => { W = innerWidth; H = innerHeight; c.width = W; c.height = H; };
     size(); addEventListener('resize', size);
-    const n = Math.round(Math.min(70, W * H / 14000));
+    const n = Math.round(Math.min(W < 700 ? 40 : 60, W * H / 16000));
+    const sprites = {};
+    const sprite = col => sprites[col] || (sprites[col] = (() => { const s = document.createElement('canvas'); s.width = s.height = 16; const g = s.getContext('2d'), gr = g.createRadialGradient(8, 8, 0, 8, 8, 8); gr.addColorStop(0, `rgba(${col},1)`); gr.addColorStop(.55, `rgba(${col},.9)`); gr.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gr; g.fillRect(0, 0, 16, 16); return s; })());
     const flakes = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.6, s: 12 + Math.random() * 30, w: Math.random() * 6.28, a: .45 + Math.random() * .5 }));
     const dark = () => document.documentElement.getAttribute('data-theme') === 'dark' || (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
+    let isDark = dark(); const mq = matchMedia('(prefers-color-scheme: dark)'); const onScheme = () => { isDark = dark(); }; mq.addEventListener && mq.addEventListener('change', onScheme);
     const frame = t => {
-      const dt = Math.min(.05, (t - (last || t)) / 1000); last = t;
+      if (!calm && last && t - last < 30) { raf = requestAnimationFrame(frame); return; }
+      const dt = Math.min(.06, (t - (last || t)) / 1000); last = t;
       ctx.clearRect(0, 0, W, H);
-      const col = dark() ? '255,255,255' : '170,190,215';
-      flakes.forEach(f => {
+      const img = sprite(isDark ? '255,255,255' : '170,190,215');
+      for (const f of flakes) {
         if (!calm) { f.y += f.s * dt; f.w += dt; f.x += Math.sin(f.w) * 12 * dt; if (f.y > H + 5) { f.y = -5; f.x = Math.random() * W; } }
-        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fillStyle = `rgba(${col},${f.a})`; ctx.fill();
-      });
+        ctx.globalAlpha = f.a; const d = f.r * 2.6; ctx.drawImage(img, f.x - d / 2, f.y - d / 2, d, d);
+      }
+      ctx.globalAlpha = 1;
       if (!calm) raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     const vis = () => { cancelAnimationFrame(raf); if (!document.hidden && !calm) { last = 0; raf = requestAnimationFrame(frame); } };
     document.addEventListener('visibilitychange', vis);
-    snow = () => { cancelAnimationFrame(raf); removeEventListener('resize', size); document.removeEventListener('visibilitychange', vis); c.remove(); };
+    const themeWatch = new MutationObserver(onScheme); themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    snow = () => { cancelAnimationFrame(raf); themeWatch.disconnect(); mq.removeEventListener && mq.removeEventListener('change', onScheme); removeEventListener('resize', size); document.removeEventListener('visibilitychange', vis); c.remove(); };
   }
   function stopSnow() { if (snow) { snow(); snow = null; } }
 

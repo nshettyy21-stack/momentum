@@ -193,7 +193,7 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
   // ---- Liquid Glass finish
   {
     const p = await open();
-    ok('Glass look is on by default', await p.evaluate(() => document.documentElement.classList.contains('glass') && getComputedStyle(document.querySelector('.card')).backdropFilter.includes('blur')));
+    ok('Glass look is on by default (live blur only where content scrolls behind, for speed)', await p.evaluate(() => document.documentElement.classList.contains('glass') && getComputedStyle(document.querySelector('.tabs')).backdropFilter.includes('blur') && getComputedStyle(document.querySelector('.card')).backdropFilter === 'none'));
     await p.evaluate(() => { location.hash = '#settings'; }); await p.waitForTimeout(200);
     await p.click('#p-glass'); await p.waitForTimeout(150);
     ok('Glass look can be turned off', await p.evaluate(() => !document.documentElement.classList.contains('glass') && Momentum.Store.state.settings.glass === false));

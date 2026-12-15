@@ -752,3 +752,17 @@ body.privacy-open { overflow: hidden; }
 @media (max-width: 760px) {
   .ob-preview { position: sticky; top: 0; z-index: 3; height: 210px; box-shadow: 0 8px 18px rgba(0,0,0,.08); }
 }
+/* room: the window sits high and centred on the wall, above both heads, never behind a face */
+.room-window {
+  left: 50%; top: 6%; width: min(44%, 230px); height: 20%; transform: translateX(-50%);
+  background:
+    linear-gradient(#FFFFFF, #FFFFFF) 50% 0 / 6px 100% no-repeat,
+    linear-gradient(#FFFFFF, #FFFFFF) 0 50% / 100% 6px no-repeat,
+    linear-gradient(180deg, #BFE3FF, #F6FBFF 78%, #D9F2B8);
+  box-shadow: 0 8px 0 -2px rgba(255,255,255,.9), 0 10px 18px -8px rgba(60,60,120,.25);
+}
+.room-plant { bottom: 41%; }
+@media (max-width: 560px) { .room-window { top: 5%; height: 17%; } }
+/* while dressing up the stage is smaller: keep it clean, just you and MOMO */
+.room-grid.dressing .room-window, .room-grid.dressing .room-plant { opacity: 0; }
+@media (min-width: 561px) { .room-window { left: 60%; } }

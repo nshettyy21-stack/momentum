@@ -300,3 +300,12 @@
 @keyframes av-hop { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
 
 .reduce-motion .av-svg * { animation: none !important; }
+
+/* ---------- speed ----------
+   Hidden effects don't animate at all. The gentle idle motions (breathing, swaying, the sprout)
+   move in small steps a few times a second instead of repainting 60 times a second; at 1–2 px
+   the difference can't be seen. Lively moments (dancing, hopping) stay perfectly smooth. */
+.momo-svg [display="none"] *, .momo-svg .m-prop[style*="display: none"] * { animation: none !important; }
+.momo-svg[data-anim="breathe"] .m-anim, .momo-svg[data-anim="sway"] .m-anim { animation-timing-function: steps(18, jump-none) !important; }
+.momo-svg .m-sprout-anim { animation-timing-function: steps(14, jump-none) !important; }
+.av-svg[data-pose="idle"] .av-body-anim { animation-timing-function: steps(12, jump-none) !important; }

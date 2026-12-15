@@ -34,6 +34,28 @@
       if (html != null) e.innerHTML = html;
       return e;
     },
+    /** Restart a CSS class animation without forcing the browser to lay out the whole page. */
+    replay(el, cls) {
+      if (!el) return;
+      if (!el.classList.contains(cls)) { el.classList.add(cls); return; }
+      const as = el.getAnimations ? el.getAnimations() : [];
+      if (as.length) as.forEach(a => { a.cancel(); a.play(); });
+      else { el.classList.remove(cls); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add(cls))); }
+    },
+    /** Redraw at most once per frame, and only while its screen is showing (a hidden screen
+        catches up when it's opened). lastRun: when the screen last drew itself directly. */
+    batch(fn, view, lastRun) {
+      let pending = 0, dirty = false, at = 0;
+      const el = () => view && document.querySelector(`.view[data-view="${view}"]`);
+      const run = () => {
+        pending = 0;
+        if (lastRun && lastRun() > at) return;
+        const v = el(); if (v && v.hidden) { dirty = true; return; }
+        dirty = false; fn();
+      };
+      if (view) M.bus.on('view', v => { if (v === view && dirty) { dirty = false; fn(); } });
+      return () => { at = performance.now(); if (!pending) pending = requestAnimationFrame(run); };
+    },
     timeOfDay(date) {
       const h = (date || new Date()).getHours();
       if (h >= 5 && h < 12) return 'morning';

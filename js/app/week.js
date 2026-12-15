@@ -135,7 +135,7 @@
     init() {
       $('btn-checkin').addEventListener('click', open);
       $('btn-rest').addEventListener('click', askRest);
-      M.bus.on('store', renderCard);
+      M.bus.on('store', M.util.batch(renderCard, 'today'));
       renderCard();
     },
     renderCard, open
