@@ -193,6 +193,7 @@ node tools/e2e-features.js   # check-in, rest day, caregiver alerts, Hindi, user
 node tools/e2e-momo.js       # setup, wardrobe, hair coverage, coming-soon chat, chat server in test mode (48 checks)
 node tools/e2e-cloud.js ../momentum-admin   # accounts, consent, sync, admin console, edits, insights, tags, notes, timeline, announcements, test users, support chat, admin team roles, Christmas from the admin, verified points and every cheat we could think of (81 checks)
 DENO_CERT=... node tools/e2e-push.js         # the phone-notification function under Deno, with a fake database and push service (32 checks)
+node tools/live-check.js                    # against the REAL Supabase project with two TEST accounts it cleans up after (24 checks)
 node tools/e2e-extras.js ../momentum-admin  # challenges, refills, weekly report, mood, quick actions, offers, invites, doctor PDF, quick answers, screenshots (69 checks)
 ```
 
