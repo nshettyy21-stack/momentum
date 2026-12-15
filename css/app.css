@@ -303,7 +303,7 @@ input:focus, select:focus { border-color: var(--lime-deep); outline: none; }
 .reduce-motion .points-pill.bump, .reduce-motion .toast, .reduce-motion .sheet, .reduce-motion .momo-line.pop { animation: none; }
 
 /* ---------------- action first on phones ---------------- */
-@media (max-width: 980px) { .nudge-card { order: -1; } }
+@media (max-width: 980px) { .nudge-card, .mood-card { order: -1; } }
 
 /* ---------------- rest day ---------------- */
 .head-links { display: flex; gap: 14px; align-items: center; }
@@ -793,3 +793,85 @@ body.privacy-open { overflow: hidden; }
 .check-row input[type="checkbox"] { width: 22px; height: 22px; flex-shrink: 0; margin: 0; accent-color: var(--lime-deep); cursor: pointer; }
 .check-row { min-height: 32px; cursor: pointer; }
 #btn-badges { min-height: 36px; padding: 6px 4px; }
+
+/* challenges */
+.ch-title { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.ch-title b { display: block; font-size: 16px; }
+.ch-ic { font-size: 28px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; background: var(--surface-2); flex-shrink: 0; }
+.ch-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.challenge-card .goal-bar { margin: 0; background: var(--surface-2); height: 10px; }
+/* refill: the chip is a button that opens "I got more" */
+button.chip-refill { background: color-mix(in srgb, var(--c-health) 12%, transparent); border: 0; border-radius: 99px; padding: 3px 9px; cursor: pointer; font-family: inherit; min-height: 28px; margin-right: 4px; }
+button.chip-refill:hover { background: color-mix(in srgb, var(--c-health) 20%, transparent); }
+.refill-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 14px; }
+.refill-row .btn { font-size: 18px; font-weight: 800; min-height: 52px; }
+.refill-other .row { gap: 8px; flex-wrap: nowrap; }
+.refill-other input { flex: 1; }
+.checkin-share { align-items: center; gap: 10px; margin: 12px 0; flex-wrap: wrap; }
+.checkin-share .muted { flex: 1 1 160px; }
+/* mood check-in */
+.mood-card { padding-top: 16px; padding-bottom: 16px; }
+.mood-q { font-weight: 700; margin: 0 0 10px; }
+.mood-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.mood-btn { display: grid; justify-items: center; gap: 2px; padding: 8px 2px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--surface); cursor: pointer; font-family: inherit; color: var(--ink); min-height: 64px; transition: transform .15s, border-color .15s; }
+.mood-btn span { font-size: 26px; line-height: 1.1; }
+.mood-btn small { font-size: 11px; font-weight: 700; color: var(--ink-2); }
+.mood-btn:hover, .mood-btn:focus-visible { border-color: var(--lime-deep); transform: translateY(-2px); }
+.mood-done { display: flex; align-items: center; gap: 12px; }
+.mood-done b { display: block; }
+.mood-face { font-size: 34px; }
+.mood-insight { margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--lime) 18%, transparent); font-size: 14px; }
+.mood-care { margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, #5468FF 12%, transparent); font-size: 14px; }
+:root.glass .mood-btn { background: var(--glass-field, var(--surface)); }
+/* limited-time offers: a sideways row above the rewards */
+.offers { margin: 4px 0 16px; }
+.offers h2 { font-size: 18px; margin: 0 0 10px; }
+.offer-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 78%); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 2px 10px; overscroll-behavior-x: contain; }
+@media (min-width: 720px) { .offer-row { grid-auto-columns: minmax(240px, 1fr); } }
+.offer { scroll-snap-align: start; position: relative; display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 22px; color: var(--ink);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--coin) 26%, var(--surface)), var(--surface) 70%); border: 1.5px solid color-mix(in srgb, var(--coin) 55%, transparent); box-shadow: 0 10px 24px -14px rgba(138, 94, 0, .45); }
+.offer.off { opacity: .6; }
+.offer-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+.offer-time { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; background: var(--ink); color: var(--bg); padding: 3px 8px; border-radius: 99px; }
+.offer-left { font-size: 11px; font-weight: 800; color: #B4372A; background: color-mix(in srgb, #E5533D 14%, transparent); padding: 3px 8px; border-radius: 99px; }
+.offer .reward-foot { margin-top: auto; padding-top: 8px; }
+/* invite friends */
+.invite-card { margin-top: 16px; background: linear-gradient(135deg, color-mix(in srgb, var(--lime) 22%, var(--surface)), var(--surface) 65%); }
+.invite-top { display: flex; gap: 12px; align-items: flex-start; }
+.invite-top h2 { margin: 0 0 4px; }
+.invite-ic { font-size: 30px; width: 50px; height: 50px; display: grid; place-items: center; border-radius: 16px; background: var(--surface); flex-shrink: 0; }
+.invite-code { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 10px; padding: 12px 16px; border: 2px dashed color-mix(in srgb, var(--lime-deep) 60%, transparent); border-radius: 16px; background: var(--surface); }
+.invite-code b { font-size: 22px; letter-spacing: .08em; }
+.invite-actions .btn { flex: 1; }
+.invite-stats { margin: 10px 0 0; }
+.invite-note { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--surface); }
+.invite-use { margin-top: 12px; }
+.invite-use .row { gap: 8px; flex-wrap: nowrap; }
+.invite-use input { flex: 1; text-transform: uppercase; }
+:root.glass .offer { background: linear-gradient(135deg, color-mix(in srgb, var(--coin) 30%, transparent), var(--glass) 70%); }
+:root.glass .invite-card { background: linear-gradient(135deg, color-mix(in srgb, var(--lime) 26%, transparent), var(--glass) 65%); }
+:root.glass .invite-code, :root.glass .invite-ic, :root.glass .invite-note { background: var(--glass-field); }
+.mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+.pref-static { cursor: default; }
+/* quick answers (FAQ) */
+.faq-list { display: grid; gap: 8px; margin: 6px 0 4px; max-height: 46vh; overflow-y: auto; }
+.faq-item { border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); }
+.faq-item summary { cursor: pointer; padding: 12px 14px; font-weight: 700; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary::after { content: '+'; font-weight: 800; color: var(--lime-deep); }
+.faq-item[open] summary::after { content: '–'; }
+.faq-item p { margin: 0; padding: 0 14px 12px; color: var(--ink-2); font-size: 14px; line-height: 1.5; }
+.faq-more { text-align: center; margin: 4px 0 8px; }
+.faq-chat { margin-top: 10px; padding: 14px; border-radius: 16px; background: color-mix(in srgb, var(--lime) 18%, transparent); display: grid; gap: 8px; }
+.faq-chat p { margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:root.glass .faq-item { background: var(--glass-field); }
+/* screenshots in the support chat */
+.sup-compose { align-items: end; }
+.sup-clip { min-width: 44px; padding: 0 10px; font-size: 20px; cursor: pointer; align-self: stretch; display: grid; place-items: center; }
+.sup-shot { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; margin: 2px 0 4px; }
+.sup-shot img { display: block; max-width: min(240px, 60vw); max-height: 260px; border-radius: 12px; background: var(--surface-2); min-height: 60px; min-width: 80px; object-fit: cover; }
+.shot-view { position: fixed; inset: 0; z-index: 120; background: rgba(0, 0, 0, .86); display: grid; place-items: center; gap: 12px; padding: 20px; grid-template-rows: 1fr auto; }
+.shot-view img { max-width: 100%; max-height: 80vh; border-radius: 12px; align-self: center; }
+.shot-view .btn { color: #fff; }
+.sup-attach-lbl { cursor: pointer; }

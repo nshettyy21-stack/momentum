@@ -172,7 +172,26 @@
   function refillChip(m) {
     const d = daysLeft(m);
     if (d == null || d > 5) return '';
-    return `<span class="chip-refill">${d === 0 ? 'Refill now' : `Refill in ${d} day${d === 1 ? '' : 's'}`}</span> `;
+    return `<button class="chip-refill" type="button" data-act="refill" title="Update your pill count after a refill">${d === 0 ? 'Refill now' : `Refill in ${d} day${d === 1 ? '' : 's'}`}</button> `;
+  }
+  /** "I got more": add pills to a medicine's count in one tap. */
+  function refillSheet(m) {
+    const add = n => {
+      n = Math.round(Number(n));
+      if (!(n > 0 && n <= 1000)) return M.UI.toast('Enter how many you got, like 30.');
+      M.Store.update(s => { const x = s.meds.find(y => y.id === m.id); if (x) x.stock = (typeof x.stock === 'number' ? x.stock : 0) + n; delete s.habits.refillWarned[m.id]; });
+      const x = S().meds.find(y => y.id === m.id), d = daysLeft(x);
+      M.Sound.play('ding');
+      M.UI.toast(`${m.name}: ${x.stock} left${d != null ? `, about ${d} day${d === 1 ? '' : 's'}` : ''}.`);
+      M.Today.render();
+    };
+    const node = U.el('div');
+    node.innerHTML = `<p class="muted">You have <b class="tnum">${typeof m.stock === 'number' ? m.stock : '?'}</b> left. How many did you get?</p>
+      <div class="refill-row"><button class="btn btn-ghost" type="button" data-n="10">+10</button><button class="btn btn-ghost" type="button" data-n="30">+30</button><button class="btn btn-ghost" type="button" data-n="60">+60</button></div>
+      <form class="refill-other"><label class="small" for="refill-n">Another amount</label><div class="row"><input id="refill-n" type="number" inputmode="numeric" min="1" max="1000" placeholder="e.g. 15"><button class="btn btn-primary" type="submit">Add</button></div></form>`;
+    node.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => { M.UI.closeSheet(); add(b.dataset.n); }));
+    node.querySelector('form').addEventListener('submit', e => { e.preventDefault(); const v = node.querySelector('#refill-n').value; if (Number(v) > 0) M.UI.closeSheet(); add(v); });
+    M.UI.sheet(`Refill ${m.name}`, { node });
   }
   function checkRefill(m) {
     const d = daysLeft(m);
@@ -248,6 +267,6 @@
       M.bus.on('store', onChange); M.bus.on('points', onChange);
       render();
     },
-    render, streak, best, active, goal, openScratch, refillChip, checkRefill, daysLeft, BADGES, FREEZE_PRICE
+    render, streak, best, active, goal, openScratch, refillChip, refillSheet, checkRefill, daysLeft, BADGES, FREEZE_PRICE
   };
 })(window.Momentum = window.Momentum || {});

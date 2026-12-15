@@ -192,6 +192,7 @@
       const d = M.Store.day();
       d.tasks[id] = 'done';
       d.taskPts = d.taskPts || {}; d.taskPts[id] = pts;
+      const n = new Date(); d.taskAt = d.taskAt || {}; d.taskAt[id] = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
       if (pts) d.earnedTasks++;
     });
     if (pts) M.Store.addPoints(pts, t.title, 'earn');
@@ -321,6 +322,7 @@
       $('dose-list').addEventListener('click', e => {
         const b = e.target.closest('[data-act]'); if (!b) return;
         const key = b.closest('.dose').dataset.key, a = b.dataset.act;
+        if (a === 'refill' && M.Habits) { const med = S().meds.find(m => key.startsWith(m.id + '@')); if (med) M.Habits.refillSheet(med); return; }
         if (a === 'take') takeDose(key); else if (a === 'skip') skipDose(key); else if (a === 'undo') undo('dose', key);
         else if (a === 'photo' && M.Ledger) M.Ledger.photo(M.Ledger.ref('dose', key)).then(render);
       });
@@ -329,7 +331,7 @@
       render();
       setInterval(() => { if (!document.hidden) renderDoses(); }, 60000);
     },
-    render, applyCompanion,
+    render, applyCompanion, takeDose, status,
     get brain() { return brain; }, get momo() { return momo; }, get avatar() { return avatar; }
   };
 })(window.Momentum = window.Momentum || {});

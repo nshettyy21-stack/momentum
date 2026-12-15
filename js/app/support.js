@@ -47,45 +47,101 @@
     }
     if (!available) { el.innerHTML = `<p class="muted">Live chat is being set up. Please email us for now.</p>${mail}`; return; }
     el.innerHTML = `<p class="muted">Questions, a problem, or an idea? Chat with the MOMENTUM team. A real person answers.</p>
-      <button class="btn btn-primary" type="button" id="sup-new">💬 Start a chat</button>
+      <div class="row"><button class="btn btn-primary" type="button" id="sup-new">💬 Start a chat</button><button class="btn btn-ghost" type="button" id="sup-faq">❓ Quick answers</button></div>
       ${tickets.length ? `<ul class="sup-list">${tickets.map(t => `<li><button type="button" class="sup-item${unread(t) ? ' unread' : ''}" data-id="${t.id}"><span><b>${esc(t.subject)}</b><span class="small muted">${esc((TOPICS.find(x => x[0] === t.category) || [0, 'Other'])[1])} · ${when(t.updated_at)}</span></span><span class="sup-st ${t.status}">${unread(t) ? 'New reply' : t.status === 'closed' ? 'Solved' : t.last_from === 'admin' ? 'Answered' : 'Waiting'}</span></button></li>`).join('')}</ul>` : ''}
       ${mail}`;
     $('sup-new').addEventListener('click', () => newTicket());
+    $('sup-faq').addEventListener('click', () => M.Faq ? M.Faq.sheet(t => newTicket(false, t || '')) : newTicket());
     el.querySelectorAll('.sup-item').forEach(b => b.addEventListener('click', () => openChat(tickets.find(t => String(t.id) === b.dataset.id))));
   }
 
   /* ---------- new ticket ---------- */
   /** Starting a chat while another is still open: say so first, and offer to continue that one. */
-  function newTicket(force) {
+  function newTicket(force, typed) {
     const openOne = !force && tickets.find(t => t.status !== 'closed');
     if (openOne) {
       return M.UI.sheet('You already have an open chat', {
         text: `"${openOne.subject}" is still open${openOne.last_from === 'admin' ? ' and support has replied' : ''}. It's usually quickest to continue there, so the team has the whole story.`,
         options: [
           { title: 'Continue that chat', desc: 'Add your new question there.', onPick: () => openChat(openOne) },
-          { title: 'Start a new chat anyway', desc: 'For a different problem.', onPick: () => setTimeout(() => newTicket(true), 250) }
+          { title: 'Start a new chat anyway', desc: 'For a different problem.', onPick: () => setTimeout(() => newTicket(true, typed), 250) }
         ]
       });
     }
+    // quick answers first (most questions are answered in seconds), unless they've just seen them
+    if (typeof typed === 'string' || !M.Faq) return ticketForm(typed || '');
+    M.Faq.sheet(ticketForm);
+  }
+  function ticketForm(typed) {
     const f = U().el('form', { class: 'sup-form' });
     f.innerHTML = `<div class="field"><label for="sup-cat">What's it about?</label><select id="sup-cat">${TOPICS.map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
       <div class="field"><label for="sup-subj">Short title</label><input id="sup-subj" maxlength="80" required placeholder="e.g. My points didn't update"></div>
       <div class="field"><label for="sup-msg">Tell us more</label><textarea id="sup-msg" rows="4" maxlength="2000" required placeholder="What happened? What did you expect?"></textarea></div>
+      <div class="field"><label class="sup-attach-lbl" for="sup-file">📎 Add a screenshot <span class="muted">(optional)</span></label><input id="sup-file" type="file" accept="image/*"><p class="small muted sup-file-name" id="sup-file-name" hidden></p></div>
       <p class="form-err" id="sup-err" hidden></p>
       <button class="btn btn-primary" type="submit" id="sup-send">Send to support</button>`;
     M.UI.sheet('Chat with support', { node: f });
+    if (typed) $('sup-subj').value = typed.slice(0, 80);
+    $('sup-file').addEventListener('change', () => { const fl = $('sup-file').files[0]; $('sup-file-name').hidden = !fl; $('sup-file-name').textContent = fl ? '✓ ' + fl.name : ''; });
     f.addEventListener('submit', async e => {
       e.preventDefault();
-      const subject = $('sup-subj').value.trim(), body = $('sup-msg').value.trim(), btn = $('sup-send');
+      const subject = $('sup-subj').value.trim(), body = $('sup-msg').value.trim(), btn = $('sup-send'), file = $('sup-file').files[0];
       if (!subject || !body) { $('sup-err').hidden = false; $('sup-err').textContent = 'Add a title and a message.'; return; }
       btn.disabled = true; btn.textContent = 'Sending…';
       const u = me(), name = (M.Store.state.avatar || {}).name || '';
       const { data: t, error } = await sb().from('momentum_tickets').insert({ user_id: u.id, email: u.email, name, subject, category: $('sup-cat').value, status: 'open', last_from: 'user', user_seen_at: new Date().toISOString() }).select().single();
       if (error || !t) { btn.disabled = false; btn.textContent = 'Send to support'; $('sup-err').hidden = false; $('sup-err').textContent = 'Could not send. Check your connection, or email ' + EMAIL + '.'; return; }
       await sb().from('momentum_ticket_msgs').insert({ ticket_id: t.id, user_id: u.id, from_admin: false, author: name || u.email, body });
+      if (file) await sendShot(t, file);
       M.UI.closeSheet(); M.UI.toast('Sent! The MOMENTUM team will reply here.');
       await loadTickets(); render(); openChat(tickets.find(x => x.id === t.id) || t);
     });
+  }
+
+  /* ---------- screenshots ---------- */
+  async function shrinkShot(file) {
+    // re-drawing the picture also drops hidden details such as location from the photo
+    const img = await createImageBitmap(file), k = Math.min(1, 1400 / Math.max(img.width, img.height));
+    const c = U().el('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+  }
+  /** Upload a screenshot to the private support folder and post it in the chat. */
+  async function sendShot(t, file, text) {
+    if (!t || t.status === 'closed') return false;
+    if (!/^image\//.test(file.type || '')) { M.UI.toast('That isn\'t a picture. Choose a screenshot or photo.'); return false; }
+    if (file.size > 15e6) { M.UI.toast('That picture is too big. Try a screenshot instead.'); return false; }
+    const u = me();
+    try {
+      const blob = await shrinkShot(file);
+      const path = `${u.id}/${t.id}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
+      const up = await sb().storage.from('momentum-support').upload(path, blob, { contentType: 'image/jpeg' });
+      if (up.error) throw up.error;
+      const { error } = await sb().from('momentum_ticket_msgs').insert({ ticket_id: t.id, user_id: u.id, from_admin: false, author: (M.Store.state.avatar || {}).name || u.email, body: text || '📷 Screenshot', attachment: path });
+      if (error) throw error;
+      await sb().from('momentum_tickets').update({ updated_at: new Date().toISOString(), last_from: 'user', user_seen_at: new Date().toISOString() }).eq('id', t.id);
+      return true;
+    } catch (e) { M.UI.toast(/closed/i.test((e && e.message) || '') ? 'This chat was closed. Start a new chat for more help.' : 'The screenshot didn\'t send. Check your connection and try again.'); return false; }
+  }
+  const shotUrls = {};
+  async function shotUrl(path) {
+    if (shotUrls[path]) return shotUrls[path];
+    const { data } = await sb().storage.from('momentum-support').createSignedUrl(path, 3600);
+    return (shotUrls[path] = data && data.signedUrl);
+  }
+  function fillShots(root) {
+    root.querySelectorAll('img[data-shot]:not([src])').forEach(async img => {
+      const url = await shotUrl(img.dataset.shot);
+      if (url) img.src = url; else img.replaceWith(Object.assign(document.createElement('span'), { className: 'small muted', textContent: '(screenshot no longer available)' }));
+    });
+  }
+  function viewShot(src) {
+    const bg = U().el('div', { class: 'shot-view', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Screenshot' });
+    bg.innerHTML = '<img alt="Screenshot"><button class="btn btn-ghost" type="button" aria-label="Close">✕ Close</button>';
+    bg.querySelector('img').src = src;
+    const close = () => bg.remove();
+    bg.addEventListener('click', close); bg.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    document.body.appendChild(bg); bg.querySelector('button').focus();
   }
 
   /* ---------- live chat ---------- */
@@ -130,7 +186,9 @@
     const th = $('sup-thread');
     const atBottom = th.scrollHeight - th.scrollTop - th.clientHeight < 60;
     const wasN = th.childElementCount;
-    th.innerHTML = msgs.map(m => `<div class="sup-msg ${m.from_admin ? 'them' : 'me'}">${m.from_admin ? '<span class="sup-who">MOMENTUM support</span>' : ''}<p>${esc(m.body).replace(/\n/g, '<br>')}</p><span class="sup-time">${when(m.at)}</span></div>`).join('');
+    th.innerHTML = msgs.map(m => `<div class="sup-msg ${m.from_admin ? 'them' : 'me'}">${m.from_admin ? '<span class="sup-who">MOMENTUM support</span>' : ''}${m.attachment ? `<button class="sup-shot" type="button" aria-label="Open screenshot"><img data-shot="${esc(m.attachment)}" alt="Screenshot"></button>` : ''}${m.attachment && /^📷 Screenshot$/.test(m.body) ? '' : `<p>${esc(m.body).replace(/\n/g, '<br>')}</p>`}<span class="sup-time">${when(m.at)}</span></div>`).join('');
+    fillShots(th);
+    th.querySelectorAll('.sup-shot').forEach(b => b.addEventListener('click', () => { const i = b.querySelector('img'); if (i.src) viewShot(i.src); }));
     shownState = open ? open.status + open.rating : '';
     if (open && open.status === 'closed') {
       // a big, friendly note so nobody misses that the chat is solved, and how to reopen it
@@ -197,12 +255,19 @@
       p = U().el('div', { id: 'support-panel', class: 'sup-panel', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sup-title' });
       p.innerHTML = `<header class="sup-head"><button class="btn btn-ghost btn-sm" type="button" id="sup-back" aria-label="Close chat">← Back</button><div><h2 id="sup-title"></h2><p class="small muted" id="sup-status"></p></div></header>
         <div class="sup-thread" id="sup-thread" aria-live="polite"></div>
-        <form class="sup-compose" id="sup-compose"><textarea id="sup-text" rows="1" maxlength="2000" placeholder="Write a message…" aria-label="Message"></textarea><button class="btn btn-primary" type="submit" id="sup-reply">Send</button></form>`;
+        <form class="sup-compose" id="sup-compose"><label class="btn btn-ghost sup-clip" title="Send a screenshot" aria-label="Send a screenshot">📎<input id="sup-shot-in" type="file" accept="image/*" hidden></label><textarea id="sup-text" rows="1" maxlength="2000" placeholder="Write a message…" aria-label="Message"></textarea><button class="btn btn-primary" type="submit" id="sup-reply">Send</button></form>`;
       document.body.appendChild(p);
       $('sup-back').addEventListener('click', closeChat);
       p.addEventListener('keydown', e => { if (e.key === 'Escape') closeChat(); });
       $('sup-text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('sup-compose').requestSubmit(); } });
       $('sup-text').addEventListener('input', () => { if ($('sup-text').value.trim()) typingPing(); });
+      $('sup-shot-in').addEventListener('change', async () => {
+        const f = $('sup-shot-in').files[0]; $('sup-shot-in').value = '';
+        if (!f || !open) return;
+        if (open.status === 'closed') { M.UI.toast('This chat is closed. Start a new chat for more help.'); return; }
+        M.UI.toast('Sending your screenshot…');
+        if (await sendShot(open, f)) loadMsgs();
+      });
       $('sup-compose').addEventListener('submit', async e => {
         e.preventDefault();
         const body = $('sup-text').value.trim(); if (!body || !open) return;

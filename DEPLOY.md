@@ -39,6 +39,8 @@ It also adds **custom roles** and **approvals**. Everyone already on your admin 
 
 Also **redeploy the `momentum-push` function** with the new code from Setup → Copy function code; it now also sends support-reply notifications and test notifications. The SQL also makes closed support chats final (no new messages, no reopening). It also uses the database clock for chat times (a phone or PC with a wrong clock made replies look already read, so no notification went out), adds "typing…", and lets a phone move to whichever account is signed in on it. It now deletes proof photos after 30 days.
 
+**December update (run the SQL again and redeploy `momentum-push`).** The SQL adds: challenges, limited-time offers (new columns on the rewards table), invites (`momentum_ref_codes`, `momentum_referrals`), and support screenshots (a private `momentum-support` bucket). The function adds refill reminders, the Sunday weekly report, the "✓ Taken" button on dose reminders, and deletes support screenshots after 90 days.
+
 Then:
 - **Admin team:** add helpers there. They sign up on the console with that email.
 - **Settings:** turn on Christmas.

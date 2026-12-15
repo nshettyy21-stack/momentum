@@ -46,9 +46,10 @@
     async init() {
       if (!sb) return null;
       try { const { data } = await sb.auth.getSession(); user = data.session ? data.session.user : null; } catch (e) { user = null; }
-      sb.auth.onAuthStateChange((_e, s) => { const was = user; user = s ? s.user : null; renderAccount(); if (!was && user && M.PWA) M.PWA.syncPush(); if (M.Support && !!was !== !!user) M.Support.refresh(); if (!was && user && M.Ledger) setTimeout(() => M.Ledger.flush().then(() => M.Ledger.sync()), 800); });
+      sb.auth.onAuthStateChange((_e, s) => { const was = user; user = s ? s.user : null; renderAccount(); if (!!was !== !!user || (was && user && was.id !== user.id)) setTimeout(() => M.bus.emit('auth', user), 0); if (!was && user && M.PWA) M.PWA.syncPush(); if (M.Support && !!was !== !!user) M.Support.refresh(); if (!was && user && M.Ledger) setTimeout(() => M.Ledger.flush().then(() => M.Ledger.sync()), 800); });
       renderAccount();
       if (user) { try { if (!(await pullAdminEdits())) { await C.pushNow(); if (M.Ledger) { await M.Ledger.flush(); await M.Ledger.sync(); } } } catch (e) { /* offline */ } }
+      M.bus.emit('auth', user);
       return user;
     },
     async signUp(email, password, name) {
@@ -92,6 +93,8 @@
           const { data } = await sb.from('momentum_points').select('proof').eq('user_id', user.id);
           const paths = (data || []).map(r => r.proof).filter(Boolean);
           if (paths.length) await sb.storage.from('momentum-proof').remove(paths);
+          // support chat screenshots too
+          try { const sh = await sb.from('momentum_ticket_msgs').select('attachment').eq('user_id', user.id).not('attachment', 'is', null); const sp = (sh.data || []).map(r => r.attachment).filter(Boolean); if (sp.length) await sb.storage.from('momentum-support').remove(sp); } catch (e) { /* ignore */ }
           await sb.rpc('momentum_forget_me');
         } catch (e) { /* ignore */ }
         try { await sb.from('momentum_push_subs').delete().eq('user_id', user.id); } catch (e) { /* ignore */ } try { await sb.from(TABLE).delete().eq('id', user.id); } catch (e) { /* ignore */ } }

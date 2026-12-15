@@ -83,9 +83,13 @@
     M.Today.init();
     M.Manage.init();
     M.Rewards.init();
+    M.Referral.init();
     M.Account.init(applyMotion, applyTheme);
     M.Week.init();
+    M.Report.init();
     M.Habits.init();
+    M.Challenges.init();
+    M.Mood.init();
     M.Privacy.init();
     M.Motion.init();
     M.Season.init();
@@ -117,6 +121,7 @@
     M.I18n.init();
     M.Onboarding.init();
     M.Cloud.init();
+    M.Quick.init();
 
     const prev = M.Store.state.lastVisit;
     if (S().companion && M.Store.state.onboarded) setTimeout(() => M.Today.brain.greet(prev), 700);

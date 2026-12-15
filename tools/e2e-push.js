@@ -180,6 +180,22 @@ console.log(JSON.stringify({ a: a.map(x => x.title), b: b.length, c: c.length, d
     ok('No streak nudge once something is done', t.b === 0);
     ok('Rest day: no task reminders', t.c === 0);
     ok('Weekday tasks are not reminded on Sunday', t.d === 0);
+    // refills, the weekly report and the "✓ Taken" button (pure function)
+    fs.writeFileSync(path.join(tmp, 't2.ts'), `import { dueReminders } from ${JSON.stringify('file://' + FN)};
+const meds = [{ id: 'bp', name: 'BP tablet', dose: '1', times: ['08:00', '20:00'], stock: 5 }, { id: 'vd', name: 'Vitamin D', times: ['09:00'], stock: 30 }, { id: 'zz', name: 'Old', times: ['09:00'], stock: 0, paused: true }];
+const r10 = dueReminders({ tasks: [], meds, log: {} }, 'Asia/Kolkata', new Date('2026-12-15T04:35:00Z')); // 10:05 IST Tuesday
+const r8 = dueReminders({ tasks: [], meds, log: {} }, 'Asia/Kolkata', new Date('2026-12-15T02:35:00Z'));  // 08:05 IST
+const log: Record<string, any> = {};
+for (const d of ['2026-12-07','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-12']) log[d] = { tasks: { a: 'done', b: 'done' }, doses: { 'bp@08:00': 'taken', 'bp@20:00': 'taken', 'vd@09:00': 'taken' } };
+log['2026-12-13'] = { tasks: { a: 'done' }, doses: { 'bp@08:00': 'taken', 'vd@09:00': 'taken' } };
+const sun = dueReminders({ tasks: [], meds: meds.map(m => ({ ...m, stock: 99 })), log }, 'Asia/Kolkata', new Date('2026-12-13T13:35:00Z')); // Sunday 19:05 IST
+const off = dueReminders({ tasks: [], meds, log, settings: { weeklyReport: false } }, 'Asia/Kolkata', new Date('2026-12-13T13:35:00Z'));
+console.log(JSON.stringify({ r10: r10.map(x => [x.title, x.body, x.url]), r8: r8.map(x => [x.title, x.actions]), sun: sun.map(x => [x.title, x.body, x.url]), off: off.length }));`);
+    const t2 = JSON.parse(execFileSync(DENO, ['run', '--allow-net', '--allow-env', '--allow-read', path.join(tmp, 't2.ts')], { env: Object.assign({}, env, { MOMENTUM_NO_SERVE: '1' }) }).toString().trim().split('\n').pop());
+    ok('Refill reminder at 10 am when 3 days or less are left (not for paused or well-stocked medicines)', t2.r10.length === 1 && /Refill soon: BP tablet/.test(t2.r10[0][0]) && /About 2 days left/.test(t2.r10[0][1]) && t2.r10[0][2] === './index.html#refill=bp', JSON.stringify(t2.r10));
+    ok('Dose reminders carry a "✓ Taken" button that logs that dose', t2.r8.length === 1 && t2.r8[0][1][0].title === '✓ Taken' && t2.r8[0][1][0].url === './index.html#quick=dose:bp%4008%3A00', JSON.stringify(t2.r8));
+    ok('Sunday 7 pm weekly report with doses, tasks and active days', t2.sun.length === 1 && t2.sun[0][0] === 'Your week with MOMENTUM 📊' && /20 of 20 doses · 13 tasks · 7\/7 active days/.test(t2.sun[0][1]) && t2.sun[0][2] === './index.html#week', JSON.stringify(t2.sun));
+    ok('The weekly report can be turned off', t2.off === 0);
   } catch (e) { ok('Test run finished', false, e.message); }
   finally { fn.kill(); rest.close(); push.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
   const w = Math.max(...results.map(r => r[1].length));

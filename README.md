@@ -121,7 +121,19 @@ Locked items can be tried on before buying.
   - Every notification is always shown, even with the app open (iPhone switches push off after silent ones); if that chat is already on screen, the app closes it straight away. Logging out disconnects the phone, and a phone used by a new account moves to that account.
   - **One open chat at a time:** starting a new chat while one is open warns first ("Continue that chat" or "Start a new chat anyway").
   - **Closed chats stay closed:** once solved, a chat can't be written in or reopened (the database refuses it too). It shows "Start a new chat" instead. The team can export any chat as JSON for the records.
+  - **Quick answers first:** "Start a chat" shows 12 common questions (searchable) before the form; "Chat with us" carries over what they typed.
+  - **Screenshots:** 📎 in the chat (or in the new-chat form) sends a picture. It's shrunk and re-drawn on the phone (which drops location details), stored privately in the person's own folder, visible only to them and the support team, and deleted after 90 days.
 - **Easter egg:** tap "MOMENTUM · version 1.0" at the bottom of Account 7 times to open the story of MOMENTUM: its goal, why it was built, the vision, and who made it.
+
+## New: challenges, mood, refills, reports, offers and invites
+- **Challenges (Today):** pick a 7-day goal (7-day streak, perfect medicine week, 25 tasks, move 5 days, early riser) for a 100–150 point bonus. With an account the server checks it against verified points before paying (`momentum_challenge_claim`), and each challenge can be won once every 30 days.
+- **Mood check-in (Today):** one tap a day. After about a week MOMO points out patterns from your own days ("you tend to feel better on days you move"). Three low days in a row shows a kind note and Tele-MANAS (14416, free, 24/7). Never medical advice.
+- **Refill reminders:** set "pills left" on a medicine. Today shows "Refill in 3 days"; tap it for "I got more" (+10 / +30 / +60 / any amount). The phone gets a reminder at 10 am when 3 days or less are left.
+- **Weekly report:** a phone notification on Sunday at 7 pm (doses, tasks, active days), which opens your week. **Share with family** makes a picture of the week in MOMENTUM's colours. Settings → Weekly report turns it off.
+- **Quick actions:** dose reminders have a **✓ Taken** button (Android and computers) that logs the dose. Long-press the app icon for **Log a dose**. The app icon shows how many doses and tasks are left today, where the phone supports it.
+- **Doctor report (PDF):** next to Medicines on Today, or Settings → Your data. 14, 30 or 90 days: adherence per medicine, a day-by-day grid, missed and skipped doses with reasons, pills left, optional mood, and a notes box. Drawn in MOMENTUM's look (lime, MOMO, Fredoka and Figtree) on the phone; nothing is uploaded. Uses jsPDF (MIT, `js/vendor/`), loaded only when someone makes a report.
+- **Limited-time offers:** the team publishes them in the admin console (Offers & invites). They show at the top of Rewards with "Ends in 3 days" and "Only 12 left". The server checks the dates and stock, and each person can claim each offer once.
+- **Invites:** everyone with an account gets a code (Rewards → Invite friends). A friend who joins with it (a `?ref=CODE` link, or typed in their first 14 days) and is active on 5 days earns the inviter 500 points (₹50) and themselves 200. At most 10 paid invites per person a month.
 
 ## Verified points (no loopholes)
 
@@ -180,7 +192,8 @@ node tools/e2e.js            # core app: layout, points, medicines, rewards, acc
 node tools/e2e-features.js   # check-in, rest day, caregiver alerts, Hindi, user testing, offline (67 checks: also streaks, freezes, scratch card, badges, refills, glass, motion, Christmas, sounds, Easter egg)
 node tools/e2e-momo.js       # setup, wardrobe, hair coverage, coming-soon chat, chat server in test mode (48 checks)
 node tools/e2e-cloud.js ../momentum-admin   # accounts, consent, sync, admin console, edits, insights, tags, notes, timeline, announcements, test users, support chat, admin team roles, Christmas from the admin, verified points and every cheat we could think of (81 checks)
-DENO_CERT=... node tools/e2e-push.js         # the phone-notification function under Deno, with a fake database and push service (28 checks)
+DENO_CERT=... node tools/e2e-push.js         # the phone-notification function under Deno, with a fake database and push service (32 checks)
+node tools/e2e-extras.js ../momentum-admin  # challenges, refills, weekly report, mood, quick actions, offers, invites, doctor PDF, quick answers, screenshots (69 checks)
 ```
 
 ## What a production version needs

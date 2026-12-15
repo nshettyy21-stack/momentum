@@ -34,7 +34,7 @@
       signUp({ email, password, options }) {
         const d = db();
         if (d.auth.find(a => a.email === email)) return fail('User already registered');
-        const user = { id: uid(), email, user_metadata: (options && options.data) || {} };
+        const user = { id: uid(), email, user_metadata: (options && options.data) || {}, created_at: new Date().toISOString() };
         d.auth.push({ email, password, user }); save(d);
         const s = { user, access_token: 'x' }; setSession(s);
         return ok({ user, session: s });
@@ -56,7 +56,7 @@
 
     function from(table) {
       const q = { table, op: 'select', filters: [], row: null, order: null, lim: null, single: false, maybe: false, cols: '*' };
-      const NEEDS_SQL = ['momentum_admin_log', 'momentum_admin_notes', 'momentum_settings', 'momentum_admins', 'momentum_roles', 'momentum_points_rejects', 'momentum_rewards', 'momentum_tickets', 'momentum_ticket_msgs', 'momentum_approvals'];
+      const NEEDS_SQL = ['momentum_admin_log', 'momentum_admin_notes', 'momentum_settings', 'momentum_admins', 'momentum_roles', 'momentum_points_rejects', 'momentum_rewards', 'momentum_tickets', 'momentum_ticket_msgs', 'momentum_approvals', 'momentum_referrals', 'momentum_ref_codes'];
       const own = r => { const u = cur(); return !!u && r.user_id === u.id; };
       const me = () => cur() || {};
       // What each table lets a person do (the same rules as the Setup SQL).
@@ -78,7 +78,10 @@
         momentum_tickets: { sel: r => own(r) || can('support'), ins: r => own(r), upd: r => own(r) || can('support', 2) },
         momentum_ticket_msgs: { sel: r => own(r) || can('support'), ins: r => (own(r) && !r.from_admin) || (can('support', 2) && !!r.from_admin) },
         momentum_push_subs: { sel: r => own(r) || can('settings'), ins: r => own(r), upd: r => own(r), del: r => own(r) },
-        momentum_approvals: { sel: () => isTeam() }
+        momentum_approvals: { sel: () => isTeam() },
+        momentum_rewards: { sel: () => true, ins: r => can('points', 2) && !!r.limited, upd: r => can('points', 2) && !!r.limited, del: r => can('points', 2) && !!r.limited },
+        momentum_referrals: { sel: r => r.referrer === (cur() || {}).id || r.friend === (cur() || {}).id || can('points') },
+        momentum_ref_codes: { sel: r => own(r) || can('points') }
       };
       function guardRole(op, old, row) {
         if (!can('team', 2)) return 'You can\'t change roles.';
@@ -229,7 +232,7 @@
         const before = t.length; d.tables.momentum_users = t.filter(x => !/^7e57a001-/.test(x.id)); save(d); return ok(before - d.tables.momentum_users.length);
       }
       if (name === 'momentum_forget_me') { const u = cur(); if (u) { ['momentum_points', 'momentum_points_rejects', 'momentum_timers', 'momentum_care_links'].forEach(t => { d.tables[t] = (d.tables[t] || []).filter(r => r.user_id !== u.id || (t === 'momentum_points' && r.kind === 'redeem')); }); save(d); } return ok(null); }
-      if (/^momentum_(balance|earn|prove|undo|timer_start|spend|redeem|care_link|care_view|care_confirm)$/.test(name)) {
+      if (/^momentum_(balance|earn|prove|undo|timer_start|spend|redeem|care_link|care_view|care_confirm|challenge_claim|referral|use_referral)$/.test(name)) {
         if (!d.rev) return fail('Could not find the function public.' + name + ' in the schema cache');
         return ok(points(d, name, args || {}));
       }
@@ -277,21 +280,79 @@
         const r = P.find(x => x.user_id === uid && x.ref === a.p_ref && (x.status === 'ok' || x.status === 'held')); if (!r) return { ok: false, reason: 'Nothing to prove.' };
         r.status = 'ok'; r.proof = a.p_proof; r.verified = 'photo'; if (r.kind === 'dose' && r.meta.full) r.pts = r.meta.full; return fin(Object.assign({ ok: true }, bal(uid)));
       }
+      if (name === 'momentum_challenge_claim') {
+        const C = { streak7: [7, 100, '7-day streak'], meds7: [7, 150, 'Perfect medicine week'], tasks25: [25, 120, '25 tasks in a week'], move5: [5, 100, 'Move 5 days'], early5: [5, 100, 'Early riser'] }[a.p_id];
+        if (!C) return reject('challenge', a.p_id, 'Unknown challenge.');
+        const start = a.p_start, ref = 'challenge:' + a.p_id + ':' + start, addD = (k, n) => dk(new Date(new Date(k + 'T12:00:00').getTime() + n * 864e5));
+        if (!start || start > today) return reject('challenge', a.p_id, 'That challenge hasn\'t started yet.');
+        if (start < addD(today, -13)) return reject('challenge', a.p_id, 'That challenge has ended.');
+        if (live(ref)) return Object.assign({ ok: true, again: true, pts: C[1] }, bal(uid));
+        if (P.some(r => r.user_id === uid && r.kind === 'challenge' && r.status !== 'void' && r.meta.challenge === a.p_id && r.day > addD(today, -30))) return reject('challenge', a.p_id, 'You won this challenge recently. Try another one!');
+        const data = (T('momentum_users').find(r => r.id === uid) || {}).data || {};
+        const sched = (data.meds || []).filter(m => !m.paused).reduce((n, m) => n + (m.times || []).length, 0);
+        if (a.p_id === 'meds7' && !sched) return reject('challenge', a.p_id, 'Add your medicines first.');
+        const end = addD(start, 6) < today ? addD(start, 6) : today;
+        const rows = P.filter(r => r.user_id === uid && r.status === 'ok' && (r.kind === 'task' || r.kind === 'dose') && r.day >= start && r.day <= end);
+        const days = f => new Set(rows.filter(f).map(r => r.day)).size;
+        const fit = new Set((data.tasks || []).filter(t => t.cat === 'fitness').map(t => t.id));
+        const got = a.p_id === 'streak7' ? days(() => true) : a.p_id === 'tasks25' ? rows.filter(r => r.kind === 'task').length
+          : a.p_id === 'early5' ? days(r => r.kind === 'task' && new Date(r.at).getHours() < 9) : a.p_id === 'move5' ? days(r => r.kind === 'task' && fit.has(r.ref.split(':')[1]))
+          : [...new Set(rows.map(r => r.day))].filter(dd => rows.filter(r => r.kind === 'dose' && r.day === dd).length >= sched).length;
+        if (got < C[0]) return { ok: false, reason: 'Not done yet: ' + got + ' of ' + C[0] + '.', got, need: C[0] };
+        add({ kind: 'challenge', ref, label: 'Challenge won: ' + C[2], pts: C[1], meta: { challenge: a.p_id, start } });
+        return fin(Object.assign({ ok: true, pts: C[1] }, bal(uid)));
+      }
       if (name === 'momentum_spend') {
         if (!(a.p_pts > 0)) return { ok: false, reason: 'Not allowed.' };
         if (live(a.p_ref)) return Object.assign({ ok: true, again: true }, bal(uid));
         if (bal(uid).balance < a.p_pts) return reject('spend', a.p_ref, 'Not enough verified points.');
         add({ kind: 'spend', ref: a.p_ref, label: a.p_label || '', pts: -a.p_pts }); return fin(Object.assign({ ok: true }, bal(uid)));
       }
+      if (name === 'momentum_referral' || name === 'momentum_use_referral') {
+        const codes = T('momentum_ref_codes'), refs = T('momentum_referrals'), mstart = today.slice(0, 7);
+        const authRow = (d.auth || []).find(x => x.user.id === uid), young = !authRow || !authRow.user.created_at || Date.now() - new Date(authRow.user.created_at) < 14 * 864e5;
+        const activeDays = who => new Set(P.filter(r => r.user_id === who && r.status === 'ok' && (r.kind === 'task' || r.kind === 'dose')).map(r => r.day)).size;
+        const settle = who => { let n = 0; refs.filter(r => (r.referrer === who || r.friend === who) && !r.rewarded_at).forEach(r => {
+          if (activeDays(r.friend) < 5) return;
+          if (refs.filter(x => x.referrer === r.referrer && x.rewarded_at && x.rewarded_at.slice(0, 7) === mstart).length >= 10) return;
+          r.rewarded_at = new Date().toISOString();
+          P.push({ id: P.length + 1, user_id: r.referrer, at: r.rewarded_at, day: today, kind: 'referral', ref: 'referral:' + r.friend, label: 'A friend joined with your code', pts: 500, status: 'ok', meta: { friend: r.friend } });
+          P.push({ id: P.length + 1, user_id: r.friend, at: r.rewarded_at, day: today, kind: 'referral', ref: 'welcome:' + r.friend, label: 'Welcome bonus from a friend\'s code', pts: 200, status: 'ok', meta: { referrer: r.referrer } }); n++; }); return n; };
+        if (name === 'momentum_use_referral') {
+          const c = String(a.p_code || '').trim().toUpperCase();
+          if (refs.some(r => r.friend === uid)) return { ok: false, reason: 'You\'ve already used a friend\'s code.' };
+          if (!young) return { ok: false, reason: 'Friend codes work in your first 14 days.' };
+          const owner = codes.find(x => x.code === c); if (!owner) return reject('referral', c, 'That code doesn\'t exist. Check it and try again.');
+          if (owner.user_id === uid) return { ok: false, reason: 'That\'s your own code. Share it with friends instead!' };
+          refs.push({ friend: uid, referrer: owner.user_id, code: c, created_at: new Date().toISOString(), rewarded_at: null }); settle(uid);
+          return fin(Object.assign({ ok: true }, bal(uid)));
+        }
+        let mine = codes.find(x => x.user_id === uid);
+        if (!mine) { mine = { user_id: uid, code: 'MOMO' + Math.random().toString(16).slice(2, 7).toUpperCase() }; codes.push(mine); }
+        const paid = settle(uid);
+        return fin(Object.assign({ code: mine.code, paid_now: paid, joined: refs.filter(r => r.referrer === uid).length, rewarded: refs.filter(r => r.referrer === uid && r.rewarded_at).length,
+          used: (refs.find(r => r.friend === uid) || {}).code || null, welcome_paid: !!(refs.find(r => r.friend === uid) || {}).rewarded_at,
+          can_use: !refs.some(r => r.friend === uid) && young, active_days: activeDays(uid) }, bal(uid)));
+      }
       if (name === 'momentum_redeem') {
-        const rw = REWARDS[a.p_reward]; if (!rw) return reject('redeem', a.p_reward, 'Unknown reward.');
+        let rw = REWARDS[a.p_reward];
+        const offer = T('momentum_rewards').find(r => r.id === a.p_reward && r.limited);
+        if (!rw && offer) rw = [offer.pts, offer.value_inr, offer.plus_only ? 1 : 0];
+        if (!rw) return reject('redeem', a.p_reward, 'Unknown reward.');
         if (live(a.p_ref)) return Object.assign({ ok: true, again: true }, bal(uid));
+        if (offer) {
+          if (offer.active === false || (offer.starts_on && today < offer.starts_on) || (offer.ends_on && today > offer.ends_on)) return reject('redeem', a.p_reward, 'This offer has ended.');
+          if (offer.stock != null && offer.stock <= 0) return reject('redeem', a.p_reward, 'This offer has sold out.');
+          if (P.some(r => r.user_id === uid && r.kind === 'redeem' && r.status !== 'void' && r.meta.reward === offer.id)) return reject('redeem', a.p_reward, 'You\'ve already claimed this offer.');
+        }
         const urow = T('momentum_users').find(r => r.id === uid) || {};
         if (rw[2] && urow.plan !== 'plus') return reject('redeem', a.p_reward, 'This reward is for Plus members.');
         const b = bal(uid);
         if (b.balance < rw[0]) return reject('redeem', a.p_reward, 'Not enough verified points yet.');
         if (b.claimed_inr + rw[1] > b.cap_inr) return reject('redeem', a.p_reward, 'That would go over this month\'s reward limit.');
-        add({ kind: 'redeem', ref: a.p_ref, label: a.p_reward, pts: -rw[0], value_inr: rw[1], meta: { reward: a.p_reward, upi: a.p_upi || null } }); return fin(Object.assign({ ok: true }, bal(uid)));
+        add({ kind: 'redeem', ref: a.p_ref, label: a.p_reward, pts: -rw[0], value_inr: rw[1], meta: { reward: a.p_reward, upi: a.p_upi || null } });
+        if (offer && offer.stock != null) offer.stock--;
+        return fin(Object.assign({ ok: true }, bal(uid)));
       }
       // momentum_earn
       const kind = a.p_kind, id = a.p_id || '', day = a.p_day, ref = kind + ':' + id + ':' + day;
@@ -349,7 +410,7 @@
             (paths || []).filter(p => p.startsWith(u.id + '/')).forEach(p => { delete (d.storage || {})[p]; }); save(d); return { data: [], error: null };
           },
           async createSignedUrl(path) {
-            const u = cur(), d = db(); if (!u || !(can('points') || path.startsWith(u.id + '/')) || !(d.storage || {})[path]) return { data: null, error: { message: 'Object not found' } };
+            const u = cur(), d = db(); if (!u || !((bucket === 'momentum-support' ? can('support') : can('points')) || path.startsWith(u.id + '/')) || !(d.storage || {})[path]) return { data: null, error: { message: 'Object not found' } };
             return { data: { signedUrl: d.storage[path] }, error: null };
           }
         };

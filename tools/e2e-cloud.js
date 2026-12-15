@@ -188,7 +188,14 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
 
     /* ---------- support tickets, answered live ---------- */
     await app.goto(BASE + '/index.html#account'); await app.waitForSelector('#sup-new');
-    await app.click('#sup-new'); await app.selectOption('#sup-cat', 'points');
+    await app.click('#sup-new'); await app.waitForSelector('#faq-list');
+    ok('Starting a chat shows quick answers first', /How can we help/.test(await app.textContent('#sheet-title')) && (await app.locator('#faq-list .faq-item').count()) >= 5);
+    await app.fill('#faq-q', 'cashback upi'); await app.waitForTimeout(150);
+    ok('Quick answers can be searched', /claim cashback/i.test(await app.textContent('#faq-list .faq-item summary')), await app.textContent('#faq-list'));
+    await app.click('#faq-list .faq-item summary');
+    ok('A quick answer opens in place', /UPI ID/.test(await app.textContent('#faq-list .faq-item[open]')));
+    await app.fill('#faq-q', ''); await app.click('#faq-chat'); await app.waitForSelector('#sup-subj');
+    await app.selectOption('#sup-cat', 'points');
     await app.fill('#sup-subj', 'Points missing'); await app.fill('#sup-msg', 'My walk points did not show up');
     await app.click('#sup-send'); await app.waitForSelector('#support-panel:not([hidden])');
     ok('User opens a support ticket and a chat opens', /did not show up/.test(await app.textContent('#sup-thread')));

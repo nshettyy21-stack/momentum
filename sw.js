@@ -1,7 +1,7 @@
 /* MOMENTUM service worker: offline support for the installed app.
    App files: network first (so every release shows up straight away), cached copy when offline.
    Google Fonts: cached after first use. The MOMO chat API is never cached. */
-const CACHE = 'momentum-v9';
+const CACHE = 'momentum-v10';
 const CORE = ['./index.html', './css/app.css', './css/momo.css', './css/glass.css', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', e => {
@@ -37,7 +37,10 @@ self.addEventListener('push', e => {
   let m = {}; try { m = e.data ? e.data.json() : {}; } catch (err) { m = { title: 'MOMENTUM', body: e.data ? e.data.text() : '' }; }
   e.waitUntil((async () => {
     const tag = String(m.tag || '');
-    await self.registration.showNotification(m.title || 'MOMENTUM', { body: m.body || '', tag: tag || undefined, renotify: tag.startsWith('support-'), icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: m.url || './index.html#today' } });
+    // buttons such as "✓ Taken" (Android and computers; iPhone shows the notification without them)
+    const acts = Array.isArray(m.actions) ? m.actions.filter(a => a && a.action && a.title).slice(0, 2) : [];
+    await self.registration.showNotification(m.title || 'MOMENTUM', { body: m.body || '', tag: tag || undefined, renotify: tag.startsWith('support-'), icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+      actions: acts.map(a => ({ action: a.action, title: a.title })), data: { url: m.url || './index.html#today', actions: Object.fromEntries(acts.map(a => [a.action, a.url])) } });
     if (tag.startsWith('support-')) {
       const ws = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       ws.forEach(w => w.postMessage({ type: 'support-reply', url: m.url, tag }));
@@ -46,7 +49,8 @@ self.addEventListener('push', e => {
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || './index.html#today';
+  const data = e.notification.data || {};
+  const url = (e.action && data.actions && data.actions[e.action]) || data.url || './index.html#today';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
     // an open app goes to the right place (e.g. the support chat); otherwise open one there
     if (ws.length) { ws[0].postMessage({ type: 'open', url }); return ws[0].focus(); }

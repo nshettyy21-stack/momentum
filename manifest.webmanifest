@@ -27,6 +27,18 @@
   ],
   "shortcuts": [
     {
+      "name": "Log a dose",
+      "short_name": "Log dose",
+      "description": "Tap the medicine you just took",
+      "url": "./index.html#quick=doses",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
       "name": "Add a task",
       "short_name": "Add task",
       "url": "./index.html#tasks",
@@ -40,16 +52,6 @@
     {
       "name": "Today",
       "url": "./index.html#today",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
-    },
-    {
-      "name": "MOMO",
-      "url": "./index.html#momo",
       "icons": [
         {
           "src": "icons/icon-192.png",

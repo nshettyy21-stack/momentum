@@ -6,7 +6,7 @@
   const U = M.util, E = M.Economy;
   const S = () => M.Store.state;
   const $ = id => document.getElementById(id);
-  let filter = 'all';
+  let filter = 'all', offers = [], offersAt = 0;
 
   const REWARDS = [
     { id: 'cash25', kind: 'cashback', name: '₹25 cashback', partner: 'Google Pay (UPI)', pts: 250, value: 25, premium: true },
@@ -47,6 +47,50 @@
     });
   }
 
+  /* ---------- limited-time offers (set by the team in the admin console) ---------- */
+  const daysTo = d => Math.floor((new Date(d + 'T23:59:59') - Date.now()) / 864e5);
+  async function loadOffers(force) {
+    const sb = M.Cloud && M.Cloud.client;
+    if (!sb || (!force && Date.now() - offersAt < 60000)) return;
+    offersAt = Date.now();
+    try {
+      const { data, error } = await sb.from('momentum_rewards').select('*').eq('limited', true).eq('active', true);
+      if (error) return;
+      const today = U.today();
+      offers = (data || []).filter(o => (!o.starts_on || o.starts_on <= today) && (!o.ends_on || o.ends_on >= today))
+        .map(o => ({ id: o.id, kind: o.kind || 'food', name: o.name, partner: o.partner || '', pts: o.pts, value: o.value_inr, premium: !!o.plus_only, offer: true, ends: o.ends_on, stock: o.stock }))
+        .sort((a, b) => (a.ends || '9') < (b.ends || '9') ? -1 : 1);
+      renderOffers();
+    } catch (e) { /* offline: keep what we had */ }
+  }
+  function renderOffers() {
+    const box = $('rw-offers'), row = $('rw-offer-row'); if (!box) return;
+    box.hidden = !offers.length; row.innerHTML = '';
+    const plus = E.plan.premium, mine = new Set((S().redemptions || []).map(r => r.rewardId));
+    offers.forEach(r => {
+      const d = r.ends ? daysTo(r.ends) : null, out = r.stock != null && r.stock <= 0, got = mine.has(r.id), locked = r.premium && !plus;
+      const card = U.el('div', { class: 'offer' + (out || got ? ' off' : '') + ' kind-' + r.kind });
+      card.innerHTML = `<div class="offer-tags">${d != null ? `<span class="offer-time">${d <= 0 ? 'Ends today' : `Ends in ${d} day${d === 1 ? '' : 's'}`}</span>` : '<span class="offer-time">Limited time</span>'}${r.stock != null && !out ? `<span class="offer-left">Only ${r.stock} left</span>` : ''}${r.premium ? '<span class="badge-plus">Plus</span>' : ''}</div>
+        <div class="reward-name"></div><div class="muted small offer-partner"></div>
+        <div class="reward-foot"><span class="reward-pts tnum">${r.pts.toLocaleString('en-IN')} pts</span></div>`;
+      card.querySelector('.reward-name').textContent = r.name;
+      card.querySelector('.offer-partner').textContent = r.partner;
+      const btn = U.el('button', { class: 'btn btn-sm btn-primary', type: 'button' });
+      if (got) { btn.textContent = 'Claimed ✓'; btn.disabled = true; btn.className = 'btn btn-sm btn-ghost'; }
+      else if (out) { btn.textContent = 'Sold out'; btn.disabled = true; btn.className = 'btn btn-sm btn-ghost'; }
+      else if (locked) { btn.textContent = 'Unlock with Plus'; btn.className = 'btn btn-sm btn-ghost'; btn.addEventListener('click', () => { location.hash = '#plans'; }); }
+      else {
+        const short = r.pts - S().points, overLimit = r.value > E.claimLeft();
+        btn.textContent = short > 0 ? `${short.toLocaleString('en-IN')} pts to go` : overLimit ? 'Over this month\'s limit' : 'Claim';
+        btn.disabled = short > 0 || overLimit;
+        btn.addEventListener('click', () => claim(r));
+      }
+      card.querySelector('.reward-foot').appendChild(btn);
+      row.appendChild(card);
+    });
+  }
+  const allRewards = () => REWARDS.concat(offers);
+
   function renderGrid() {
     const g = $('rw-grid');
     g.innerHTML = '';
@@ -86,7 +130,7 @@
     const codes = $('rw-codes');
     codes.innerHTML = '';
     S().redemptions.slice(0, 6).forEach(x => {
-      const r = REWARDS.find(y => y.id === x.rewardId);
+      const r = allRewards().find(y => y.id === x.rewardId) || (x.title ? { name: x.title, partner: '' } : null);
       if (!r) return;
       const li = U.el('li', { class: 'hist' });
       li.innerHTML = `<div><div class="hist-label">${U.esc(r.name)}</div><div class="muted small">${U.esc(r.partner)}</div></div><span class="reward-code"></span>`;
@@ -123,9 +167,10 @@
       if (S().points < r.pts || r.value > E.claimLeft()) { M.UI.closeSheet(); return; }
       yes.disabled = true; yes.textContent = 'Checking…';
       const res = await M.Ledger.redeem({ id: r.id, upi });
-      if (!res || res.ok === false) { yes.disabled = false; yes.textContent = isCash ? 'Send cashback' : 'Get coupon'; M.UI.toast((res && res.reason) || 'Couldn\'t claim right now.'); return; }
+      if (!res || res.ok === false) { yes.disabled = false; yes.textContent = isCash ? 'Send cashback' : 'Get coupon'; M.UI.toast((res && res.reason) || 'Couldn\'t claim right now.'); if (r.offer) loadOffers(true); return; }
       const c = code();
-      M.Store.update(s => s.redemptions.unshift({ rewardId: r.id, title: r.partner + ': ' + r.name, code: c, upi, at: Date.now(), value: r.value, month: U.monthKey() }));
+      M.Store.update(s => s.redemptions.unshift({ rewardId: r.id, title: (r.partner ? r.partner + ': ' : '') + r.name, code: c, upi, at: Date.now(), value: r.value, month: U.monthKey() }));
+      if (r.offer) loadOffers(true);
       M.Store.addPoints(-r.pts, r.name, 'redeem');
       M.Ledger.adopt(res);
       M.Sound.play('yay');
@@ -161,10 +206,15 @@
   }
 
   let lastRender = 0;
-  function render() { lastRender = performance.now(); renderHead(); renderFilters(); renderGrid(); renderHistory(); }
+  function render() { lastRender = performance.now(); renderHead(); renderOffers(); renderFilters(); renderGrid(); renderHistory(); }
 
   M.Rewards = {
     REWARDS,
-    init() { const soon = U.batch(render, 'rewards', () => lastRender); ['points', 'store', 'plan', 'ledger'].forEach(e => M.bus.on(e, soon)); render(); }
+    get offers() { return offers; }, loadOffers,
+    init() {
+      const soon = U.batch(render, 'rewards', () => lastRender); ['points', 'store', 'plan', 'ledger'].forEach(e => M.bus.on(e, soon)); render();
+      M.bus.on('view', v => { if (v === 'rewards') loadOffers(); });
+      setTimeout(() => loadOffers(true), 1500);
+    }
   };
 })(window.Momentum = window.Momentum || {});

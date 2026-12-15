@@ -9,6 +9,8 @@
     <ul>
       <li>Your name (or nickname) and email, if you create an account.</li>
       <li>Your tasks, routines, medicines, dose times, and what you marked done, taken or skipped.</li>
+      <li>Your daily mood, if you log it. It stays with your data, is only used to show you patterns, and is never used for ads or shared.</li>
+      <li>Support chats, and screenshots you choose to attach to them. Screenshots are private to you and the support team.</li>
       <li>Your points, rewards claimed, badges, avatar and app settings.</li>
       <li>If you add a caregiver: their name and phone number, and only with your consent.</li>
       <li>If you turn on phone notifications: a technical address for your device so reminders can reach it.</li>

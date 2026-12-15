@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="37576a430ca6">
+<meta name="app-build" content="c2e73d6e8834">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>MOMENTUM</title>
 <meta name="description" content="Small steps, real rewards: tasks, routines and medicines that earn cashback and food offers.">
@@ -77,8 +77,12 @@
             <div class="row" id="nudge-actions"></div>
           </section>
 
+          <section class="card mood-card" id="mood-card" aria-label="Mood check-in">
+            <div id="mood-body"></div>
+          </section>
+
           <section class="card" aria-labelledby="meds-h">
-            <div class="card-head"><h2 id="meds-h">Medicines</h2><a class="link small" href="#tasks">Edit schedule</a></div>
+            <div class="card-head"><h2 id="meds-h">Medicines</h2><span class="head-links"><button class="link small link-btn" type="button" data-report>📄 Doctor report</button><a class="link small" href="#tasks">Edit schedule</a></span></div>
             <ul class="list" id="dose-list"></ul>
             <p class="empty" id="dose-empty" hidden>No medicines scheduled. Add them in <a href="#tasks">Tasks</a> to get reminders and points.</p>
           </section>
@@ -116,6 +120,11 @@
             <div class="daily-goal" id="daily-goal"></div>
             <div class="streak-foot"><span class="small" id="freeze-info"></span><button class="btn btn-ghost btn-sm" type="button" id="btn-freeze">Get a freeze · 200 pts</button></div>
             <details class="year"><summary>Your year <span class="muted small" id="year-sum"></span></summary><div class="year-heat" id="year-heat" aria-label="Active days over the last 6 months"></div><p class="muted small year-key">Less <i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i> More · <i class="hf"></i> freeze</p></details>
+          </section>
+
+          <section class="card challenge-card" id="challenge-card" aria-labelledby="ch-h">
+            <div class="card-head"><h2 id="ch-h">Challenge</h2><span class="chip-soft" id="ch-bonus" hidden></span></div>
+            <div id="ch-body"></div>
           </section>
 
           <section class="card" aria-labelledby="week-h">
@@ -251,8 +260,16 @@
         <div><span class="muted small">Your points</span><div class="rw-big tnum" id="rw-points">0</div><div class="muted small" id="rw-worth"></div></div>
         <div class="rw-claim"><span class="small" id="rw-claim"></span><div class="bar"><i id="rw-claim-bar"></i></div><a class="link small" href="#plans">Monthly limits depend on your plan</a></div>
       </div>
+      <section class="offers" id="rw-offers" aria-labelledby="offers-h" hidden>
+        <h2 id="offers-h">⏳ Limited-time offers</h2>
+        <div class="offer-row" id="rw-offer-row"></div>
+      </section>
       <div class="chips" id="rw-filters"></div>
       <div class="reward-grid" id="rw-grid"></div>
+      <section class="card invite-card" id="invite-card" aria-labelledby="invite-h">
+        <div class="invite-top"><span class="invite-ic" aria-hidden="true">🎁</span><div><h2 id="invite-h">Invite friends, get ₹50</h2><p class="muted small">When a friend joins with your code and is active on 5 days, you get <b>500 points</b> and they get <b>200</b>.</p></div></div>
+        <div id="invite-body"></div>
+      </section>
       <div class="rw-bottom">
         <section class="card" aria-labelledby="codes-h"><h2 id="codes-h">Claimed rewards</h2><ul class="list" id="rw-codes"></ul><p class="empty" id="rw-codes-empty" hidden>Nothing claimed yet.</p></section>
         <section class="card" aria-labelledby="hist-h"><h2 id="hist-h">Points history</h2><ul class="list" id="rw-history"></ul><p class="empty" id="rw-history-empty" hidden>Complete a task to earn your first points.</p></section>
@@ -291,6 +308,7 @@
             <h2 id="sg-rem">🔔 Reminders</h2>
             <label class="pref"><span>Daily reminders<small>Notifications for task and dose times</small></span><input type="checkbox" class="switch" id="p-reminders"></label>
             <label class="pref"><span>Support replies<small>A notification when MOMENTUM support answers you</small></span><input type="checkbox" class="switch" id="p-supportpush"></label>
+            <label class="pref"><span>Weekly report<small>Your week on Sunday evening: doses, tasks and active days</small></span><input type="checkbox" class="switch" id="p-weekly"></label>
             <div class="notif-box" id="notif-box">
               <div class="notif-state"><span class="notif-dot" id="notif-dot" aria-hidden="true"></span><span><b id="notif-title">Notifications on this phone</b><small id="notif-text"></small></span></div>
               <div class="row"><button class="btn btn-primary btn-sm" type="button" id="notif-allow" hidden>Allow notifications</button><button class="btn btn-ghost btn-sm" type="button" id="notif-test" hidden>Send a test notification</button></div>
@@ -331,6 +349,7 @@
           </section>
           <section class="set-group" aria-labelledby="data-h">
             <h2 id="data-h">🗂️ Your data</h2>
+            <div class="pref pref-static"><span>Doctor report<small>A PDF of your medicine history to show your doctor</small></span><button class="btn btn-ghost btn-sm" type="button" data-report>📄 Make PDF</button></div>
             <div class="row">
               <button class="btn btn-ghost" type="button" id="btn-clear-sample">Clear example data</button>
               <button class="btn btn-danger-ghost" type="button" id="btn-reset">Reset everything</button>
@@ -371,19 +390,25 @@
 <script src="js/app/today.js"></script>
 <script src="js/app/manage.js"></script>
 <script src="js/app/rewards.js"></script>
+<script src="js/app/referral.js"></script>
 <script src="js/app/account.js"></script>
 <script src="js/app/week.js"></script>
+<script src="js/app/report.js"></script>
 <script src="js/app/habits.js"></script>
+<script src="js/app/challenges.js"></script>
+<script src="js/app/mood.js"></script>
 <script src="js/app/privacy.js"></script>
 <script src="js/app/motion.js"></script>
 <script src="js/app/season.js"></script>
 <script src="js/app/sfx.js"></script>
 <script src="js/app/ledger.js"></script>
+<script src="js/app/faq.js"></script>
 <script src="js/app/support.js"></script>
 <script src="js/app/about.js"></script>
 <script src="js/app/care.js"></script>
 <script src="js/app/study.js"></script>
 <script src="js/app/pwa.js"></script>
+<script src="js/app/quick.js"></script>
 <script src="js/app/momo-room.js"></script>
 <script src="js/vendor/supabase.js"></script>
 <script src="js/app/cloud.js"></script>

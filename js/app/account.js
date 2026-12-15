@@ -129,6 +129,7 @@
     bind('p-sugg', 'suggestions', 'check');
     bind('p-sleep', 'autoSleep', 'check');
     bind('p-reminders', 'reminders', 'check');
+    bind('p-weekly', 'weeklyReport', 'check');
     bind('p-motion', 'motion');
     bind('p-theme', 'theme');
     bind('p-glass', 'glass', 'check');
