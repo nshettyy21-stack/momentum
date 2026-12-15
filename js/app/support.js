@@ -49,12 +49,23 @@
       <button class="btn btn-primary" type="button" id="sup-new">💬 Start a chat</button>
       ${tickets.length ? `<ul class="sup-list">${tickets.map(t => `<li><button type="button" class="sup-item${unread(t) ? ' unread' : ''}" data-id="${t.id}"><span><b>${esc(t.subject)}</b><span class="small muted">${esc((TOPICS.find(x => x[0] === t.category) || [0, 'Other'])[1])} · ${when(t.updated_at)}</span></span><span class="sup-st ${t.status}">${unread(t) ? 'New reply' : t.status === 'closed' ? 'Solved' : t.last_from === 'admin' ? 'Answered' : 'Waiting'}</span></button></li>`).join('')}</ul>` : ''}
       ${mail}`;
-    $('sup-new').addEventListener('click', newTicket);
+    $('sup-new').addEventListener('click', () => newTicket());
     el.querySelectorAll('.sup-item').forEach(b => b.addEventListener('click', () => openChat(tickets.find(t => String(t.id) === b.dataset.id))));
   }
 
   /* ---------- new ticket ---------- */
-  function newTicket() {
+  /** Starting a chat while another is still open: say so first, and offer to continue that one. */
+  function newTicket(force) {
+    const openOne = !force && tickets.find(t => t.status !== 'closed');
+    if (openOne) {
+      return M.UI.sheet('You already have an open chat', {
+        text: `"${openOne.subject}" is still open${openOne.last_from === 'admin' ? ' and support has replied' : ''}. It's usually quickest to continue there, so the team has the whole story.`,
+        options: [
+          { title: 'Continue that chat', desc: 'Add your new question there.', onPick: () => openChat(openOne) },
+          { title: 'Start a new chat anyway', desc: 'For a different problem.', onPick: () => setTimeout(() => newTicket(true), 250) }
+        ]
+      });
+    }
     const f = U().el('form', { class: 'sup-form' });
     f.innerHTML = `<div class="field"><label for="sup-cat">What's it about?</label><select id="sup-cat">${TOPICS.map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
       <div class="field"><label for="sup-subj">Short title</label><input id="sup-subj" maxlength="80" required placeholder="e.g. My points didn't update"></div>
@@ -87,9 +98,10 @@
     if (t) open = t;
     if (grew || !$('sup-thread').childElementCount || (t && (t.status + t.rating) !== shownState)) drawThread();
     if (t && unread(t)) await sb().from('momentum_tickets').update({ user_seen_at: new Date().toISOString() }).eq('id', open.id);
-    $('sup-status').textContent = open.status === 'closed' ? 'Solved' : 'The team usually replies within a day';
-    $('sup-text').placeholder = open.status === 'closed' ? 'Write here to reopen the chat…' : 'Write a message…';
-    $('sup-reply').textContent = open.status === 'closed' ? 'Reopen' : 'Send';
+    $('sup-status').textContent = open.status === 'closed' ? 'Solved and closed' : 'The team usually replies within a day';
+    // a closed chat stays closed: no more writing here (start a new chat instead)
+    $('sup-compose').hidden = open.status === 'closed';
+    if ($('sup-push') && open.status === 'closed') $('sup-push').hidden = true;
   }
   function drawThread() {
     const th = $('sup-thread');
@@ -103,7 +115,9 @@
       card.innerHTML = `<span class="sup-solved-ic" aria-hidden="true">✅</span><b>This chat is solved</b>
         <p>${open.rating ? 'Thanks for your feedback! 💚' : 'Did we help you?'}</p>
         ${open.rating ? '' : '<div class="sup-rate"><button class="btn btn-ghost" type="button" data-rate="1">👍 Yes</button><button class="btn btn-ghost" type="button" data-rate="-1">👎 Not really</button></div>'}
-        <p class="small muted">Need more help? <b>Just write below and this chat will reopen.</b></p>`;
+        <p class="small muted">This chat is closed, so it can't be continued. Need more help? Start a new chat.</p>
+        <button class="btn btn-primary btn-sm" type="button" data-newchat>💬 Start a new chat</button>`;
+      card.querySelector('[data-newchat]').addEventListener('click', () => { closeChat().then(() => newTicket()); });
       card.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', async () => {
         const rating = +b.dataset.rate; open.rating = rating;
         await sb().from('momentum_tickets').update({ rating, rated_at: new Date().toISOString() }).eq('id', open.id);
@@ -125,7 +139,7 @@
     let dismissed = false; try { dismissed = localStorage.getItem(ASKED) === 'no'; } catch (e) { /* ignore */ }
     const P = M.PWA, granted = typeof Notification !== 'undefined' && Notification.permission === 'granted';
     const done = P && P.pushOn && granted && M.Store.state.settings.supportPush !== false;
-    if (done || dismissed || !(M.Cloud && M.Cloud.user)) { bar.hidden = true; return; }
+    if (done || dismissed || !(M.Cloud && M.Cloud.user) || (open && open.status === 'closed')) { bar.hidden = true; return; }
     bar.hidden = false;
     if (iosNotInstalled && !(P && P.canNotify)) {
       bar.innerHTML = '<span>🔔 To get a notification when we reply on iPhone, add MOMENTUM to your Home Screen (Share → Add to Home Screen).</span><button class="sup-push-x" type="button" aria-label="Hide">✕</button>';
@@ -168,12 +182,12 @@
       $('sup-compose').addEventListener('submit', async e => {
         e.preventDefault();
         const body = $('sup-text').value.trim(); if (!body || !open) return;
+        if (open.status === 'closed') { M.UI.toast('This chat is closed. Start a new chat for more help.'); return; }
         $('sup-text').value = ''; const u = me();
         msgs.push({ from_admin: false, body, at: new Date().toISOString() }); drawThread();
         const { error } = await sb().from('momentum_ticket_msgs').insert({ ticket_id: open.id, user_id: u.id, from_admin: false, author: (M.Store.state.avatar || {}).name || u.email, body });
-        if (error) { M.UI.toast('Not sent. Check your connection.'); $('sup-text').value = body; }
-        if (open.status === 'closed') M.UI.toast('Chat reopened. The team will see your message.');
-        await sb().from('momentum_tickets').update({ updated_at: new Date().toISOString(), last_from: 'user', status: 'open', user_seen_at: new Date().toISOString() }).eq('id', open.id);
+        if (error) { M.UI.toast(/closed/i.test(error.message) ? 'This chat was closed. Start a new chat for more help.' : 'Not sent. Check your connection.'); $('sup-text').value = body; loadMsgs(); return; }
+        await sb().from('momentum_tickets').update({ updated_at: new Date().toISOString(), last_from: 'user', user_seen_at: new Date().toISOString() }).eq('id', open.id);
         loadMsgs();
       });
     }

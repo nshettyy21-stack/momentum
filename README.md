@@ -116,6 +116,9 @@ Locked items can be tried on before buying.
 - **Simple Account page:** your profile, account, plan and help on the front; everything else behind the ⚙️ **Settings** button (or `#settings`), grouped into Reminders, MOMO, Look and sound, Caregiver and Your data.
 - **Help & support:** Account → Help & support opens a live chat ticket that the team answers from the admin console. Replies show up within seconds, with a badge and a toast. People can also email nshettyy21@gmail.com.
   - **Support reply notifications:** when support replies, the phone gets "💬 MOMENTUM support replied" with a short preview, even when it's locked, and tapping it opens that chat. The admin console sends it straight away, and the server re-checks every 5 minutes as a backup. Nothing is sent if the person already read it, or turned **Settings → Support replies** off. The chat offers to turn it on.
+  - **Settings → Notifications on this phone** shows whether notifications work here (allowed, blocked, connected, or iPhone not added to the Home Screen), with **Allow notifications** / **Connect this phone** and **Send a test notification**, which sends one from the server and says what happened.
+  - **One open chat at a time:** starting a new chat while one is open warns first ("Continue that chat" or "Start a new chat anyway").
+  - **Closed chats stay closed:** once solved, a chat can't be written in or reopened (the database refuses it too). It shows "Start a new chat" instead. The team can export any chat as JSON for the records.
 - **Easter egg:** tap "MOMENTUM · version 1.0" at the bottom of Account 7 times to open the story of MOMENTUM: its goal, why it was built, the vision, and who made it.
 
 ## Verified points (no loopholes)
@@ -175,7 +178,7 @@ node tools/e2e.js            # core app: layout, points, medicines, rewards, acc
 node tools/e2e-features.js   # check-in, rest day, caregiver alerts, Hindi, user testing, offline (67 checks: also streaks, freezes, scratch card, badges, refills, glass, motion, Christmas, sounds, Easter egg)
 node tools/e2e-momo.js       # setup, wardrobe, hair coverage, coming-soon chat, chat server in test mode (48 checks)
 node tools/e2e-cloud.js ../momentum-admin   # accounts, consent, sync, admin console, edits, insights, tags, notes, timeline, announcements, test users, support chat, admin team roles, Christmas from the admin, verified points and every cheat we could think of (81 checks)
-DENO_CERT=... node tools/e2e-push.js         # the phone-notification function under Deno, with a fake database and push service (16 checks)
+DENO_CERT=... node tools/e2e-push.js         # the phone-notification function under Deno, with a fake database and push service (25 checks)
 ```
 
 ## What a production version needs

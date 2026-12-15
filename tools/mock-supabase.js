@@ -120,11 +120,13 @@
         }
         if (q.op === 'update') {
           if (table === 'momentum_users' && !d.rev && 'admin_rev' in q.row) return fail('column "admin_rev" of relation "momentum_users" does not exist');
+          if (table === 'momentum_tickets' && 'status' in q.row && q.row.status !== 'closed' && rows.filter(match).some(r => r.status === 'closed')) return fail('This chat is closed and can\'t be reopened. Start a new chat instead.');
           const hit = rows.filter(match).filter(r => rule.sel(r));
           for (const r of hit) { const err = check(rule.upd, r, q.row); if (err) return fail(err === 'new row violates row-level security policy' ? 'permission denied' : err); }
           hit.forEach(r => Object.assign(r, q.row)); save(d); return ok(null);
         }
         if (q.op === 'insert') {
+          if (table === 'momentum_ticket_msgs' && (d.tables.momentum_tickets || []).some(t => t.id === q.row.ticket_id && t.status === 'closed')) return fail('This chat is closed. Start a new chat instead.');
           const err = check(rule.ins, q.row); if (err) return fail(err === 'new row violates row-level security policy' && !RULES[table] ? 'permission denied' : err);
           const r = Object.assign({ id: rows.reduce((m, x) => Math.max(m, +x.id || 0), 0) + 1, at: now }, table === 'momentum_tickets' ? { created_at: now, updated_at: now, status: 'open' } : table === 'momentum_points' ? { status: 'ok', meta: {} } : table === 'momentum_roles' ? { builtin: false, created_at: now } : {}, q.row);
           rows.push(r); save(d); return ok(q.single ? JSON.parse(JSON.stringify(r)) : null);
@@ -349,7 +351,7 @@
       }
     };
     // edge functions: record what was asked (the admin console asks momentum-push to send support replies now)
-    const functions = { invoke(name, o) { const d = db(); d.fnCalls = (d.fnCalls || []).concat([{ name, body: (o && o.body) || null, by: (cur() || {}).email || null }]); save(d); return ok({ supportSent: 0 }); } };
+    const functions = { invoke(name, o) { const d = db(); d.fnCalls = (d.fnCalls || []).concat([{ name, body: (o && o.body) || null, by: (cur() || {}).email || null }]); save(d); return ok(o && o.body && o.body.kind === 'test' ? { phones: 1, sent: 1 } : { supportSent: 0 }); } };
     return { auth, from, rpc, storage, functions };
   }
   window.supabase = { createClient };

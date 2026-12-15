@@ -28,6 +28,8 @@ const rest = http.createServer((q, s) => {
   let body = ''; q.on('data', c => body += c); q.on('end', () => {
     const u = new URL(q.url, 'http://x'), table = u.pathname.replace('/rest/v1/', '');
     if (!q.headers.apikey) { s.writeHead(401); return s.end('no key'); }
+    // Supabase Auth: who is this login? (only the test user's token is valid)
+    if (u.pathname === '/auth/v1/user') { if (q.headers.authorization === 'Bearer user1-jwt') { s.setHeader('Content-Type', 'application/json'); return s.end(JSON.stringify({ id: '11111111-1111-1111-1111-111111111111' })); } s.writeHead(401); return s.end('{}'); }
     // the support check: only a support person's own login says yes
     if (table === 'rpc/is_momentum_staff') { s.setHeader('Content-Type', 'application/json'); return s.end(JSON.stringify(q.headers.authorization === 'Bearer staff-jwt')); }
     const rows = T[table]; if (!rows) { s.writeHead(404); return s.end('no table ' + table); }
@@ -147,6 +149,11 @@ const hm = mins => { mins = ((mins % 1440) + 1440) % 1440; return String(Math.fl
       && (await fetch(F, { method: 'POST', body: JSON.stringify({ kind: 'support' }), headers: { 'Content-Type': 'application/json', Authorization: 'Bearer someone-else' } })).status === 403);
     const r4 = await (await fetch(F, { method: 'POST', body: JSON.stringify({ kind: 'support' }), headers: { 'Content-Type': 'application/json', Authorization: 'Bearer staff-jwt' } })).json();
     ok('The admin console\'s instant send delivers the new reply', r4.supportSent === 1 && pushes.length === b2 + 2, JSON.stringify(r4));
+    // "Send a test notification" in the app's Settings: to your own phone only
+    ok('A test notification needs you to be logged in', (await fetch(F, { method: 'POST', body: JSON.stringify({ kind: 'test' }), headers: { 'Content-Type': 'application/json' } })).status === 403);
+    const b3 = pushes.length;
+    const r5 = await (await fetch(F, { method: 'POST', body: JSON.stringify({ kind: 'test' }), headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user1-jwt' } })).json();
+    ok('A test notification reaches your own phone (and nobody else\'s)', r5.sent === 1 && r5.phones === 1 && pushes.length === b3 + 1 && pushes[pushes.length - 1].path === '/sub/a', JSON.stringify(r5));
     // streak nudge logic (pure function)
     fs.writeFileSync(path.join(tmp, 't.ts'), `import { dueReminders } from ${JSON.stringify('file://' + FN)};
 const now = new Date('2026-12-14T14:35:00Z'); // 20:05 IST

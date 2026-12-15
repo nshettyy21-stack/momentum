@@ -17,7 +17,8 @@ Reminders at dose and task times, an 8 pm "keep your streak" nudge, and announce
 - The sender is a Supabase Edge Function, `momentum-push`. Its code is in the admin repo (`setup/momentum-push.ts`), and the admin console's Setup page has a **Copy function code** button with step-by-step instructions.
 - The Setup SQL creates the tables and a schedule (pg_cron) that runs the function every 5 minutes.
 - The function makes its own keys (VAPID) on first run, so there is nothing secret to copy anywhere.
-- People turn it on in the app: Account → Daily reminders (needs an account). On iPhone it works only after **Add to Home Screen** (iOS 16.4 or later).
+- People turn it on in the app: Account → ⚙️ Settings → **Allow notifications** (needs an account). On iPhone it works only after **Add to Home Screen** (iOS 16.4 or later).
+- **Not working?** Settings → **Send a test notification**. It tells you which part is missing: notifications not allowed on the phone, phone not connected, or the server function not deployed. If it says the server couldn't send it, run the Setup SQL again and redeploy `momentum-push`.
 - Medicine reminders stay neutral: medicine name, dose and note only. No points or pressure.
 
 ## Keeping Supabase awake
@@ -36,7 +37,7 @@ It also switches on **verified points**: the points ledger, timers, the reward l
 
 It also adds **custom roles** and **approvals**. Everyone already on your admin list becomes an **owner**.
 
-Also **redeploy the `momentum-push` function**; it now also sends support-reply notifications, and with the new code from Setup → Copy function code. It now deletes proof photos after 30 days.
+Also **redeploy the `momentum-push` function** with the new code from Setup → Copy function code; it now also sends support-reply notifications and test notifications. The SQL also makes closed support chats final (no new messages, no reopening). It now deletes proof photos after 30 days.
 
 Then:
 - **Admin team:** add helpers there. They sign up on the console with that email.

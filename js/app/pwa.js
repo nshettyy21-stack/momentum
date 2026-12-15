@@ -61,15 +61,15 @@
   const pushReady = () => web && 'PushManager' in window && 'serviceWorker' in navigator && M.Cloud && M.Cloud.ready && M.Cloud.user;
   async function syncPush() {
     try {
-      if (!pushReady()) { pushOn = false; renderNote(); return; }
-      const r = reg || await navigator.serviceWorker.ready;
+      if (!pushReady()) { pushOn = false; renderNote(); renderBox(); return; }
+      const r = reg || await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('no sw')), 3000))]);
       let sub = await r.pushManager.getSubscription();
       // reminders, or support replies (on unless turned off), both need this phone subscribed
       const want = (S().settings.reminders || S().settings.supportPush !== false) && Notification.permission === 'granted';
       const sb = M.Cloud.client;
       if (!want) {
         if (sub) { await sb.from('momentum_push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
-        pushOn = false; renderNote(); return;
+        pushOn = false; renderNote(); renderBox(); return;
       }
       if (!sub) {
         const res = await fetch(M.Cloud.url + '/functions/v1/momentum-push?key');
@@ -80,9 +80,56 @@
       }
       const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || 'Asia/Kolkata';
       const { error } = await sb.from('momentum_push_subs').upsert({ endpoint: sub.endpoint, user_id: M.Cloud.user.id, sub: sub.toJSON(), tz }, { onConflict: 'endpoint' });
-      pushOn = !error;
-    } catch (e) { pushOn = false; }
-    renderNote();
+      pushOn = !error; pushErr = error ? error.message : '';
+    } catch (e) { pushOn = false; pushErr = e && e.message || 'failed'; }
+    renderNote(); renderBox();
+  }
+
+  /* ---------- Settings → "Notifications on this phone": plain status, Allow, and a test ---------- */
+  let pushErr = '';
+  const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const installedIOS = () => !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+  function renderBox(msg) {
+    const box = $('notif-box'); if (!box) return;
+    const dot = $('notif-dot'), text = $('notif-text'), allow = $('notif-allow'), test = $('notif-test'), res = $('notif-result');
+    let state = 'idle', t = '', a = '', showTest = false;
+    if (isIOS() && !installedIOS()) { t = 'On iPhone, notifications only work from the Home Screen app: tap Share → Add to Home Screen, open MOMENTUM from there, then come back here.'; }
+    else if (!canNotify()) { t = 'This browser can\'t show notifications. Open MOMENTUM in Chrome or Safari (or install it).'; }
+    else if (Notification.permission === 'denied') { state = 'off'; t = 'Blocked. Allow notifications for MOMENTUM in your phone\'s settings (Settings → Notifications, or the site settings in your browser), then come back.'; }
+    else if (Notification.permission !== 'granted') { state = 'wait'; t = 'Not allowed yet. Allow them to get reminders and support replies.'; a = 'Allow notifications'; }
+    else if (pushOn) { state = 'on'; t = 'On. Reminders and support replies reach this phone, even when it\'s locked.'; showTest = true; }
+    else if (!(M.Cloud && M.Cloud.ready && M.Cloud.user)) { state = 'wait'; t = 'Allowed while the app is open. Log in to also get them when it\'s closed.'; showTest = true; }
+    else { state = 'wait'; t = pushErr === 'push not set up' || pushErr === 'no key' ? 'Allowed, but MOMENTUM\'s notification service isn\'t switched on yet, so they only work while the app is open.' : 'Allowed, but this phone isn\'t connected yet for when the app is closed.'; a = 'Connect this phone'; showTest = true; }
+    dot.className = 'notif-dot ' + state; text.textContent = t;
+    allow.hidden = !a; if (a) allow.textContent = a;
+    test.hidden = !showTest;
+    if (msg !== undefined) { res.hidden = !msg; res.textContent = msg || ''; }
+  }
+  async function allowNotifications() {
+    if (canNotify() && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) { /* ignore */ } }
+    if (Notification.permission !== 'granted') { renderBox('Notifications weren\'t allowed.'); return; }
+    M.Store.update(s => { s.settings.supportPush = s.settings.supportPush !== false; });
+    renderBox('Connecting this phone…');
+    await syncPush();
+    renderBox(pushOn ? '✓ Done. This phone will get notifications.' : M.Cloud && M.Cloud.user ? 'Allowed. Phone notifications need MOMENTUM\'s notification service; until then they show while the app is open.' : '✓ Allowed.');
+  }
+  async function sendTest() {
+    renderBox('Sending…');
+    let local = false;
+    const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+    try { const r = reg || await within(navigator.serviceWorker.ready, 3000); await within(r.showNotification('🔔 MOMENTUM', { body: 'This is how MOMENTUM notifications look on this phone.', tag: 'local-test', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' }), 4000); local = true; } catch (e) { local = false; }
+    if (!(pushOn && M.Cloud && M.Cloud.user && M.Cloud.client && M.Cloud.client.functions)) {
+      renderBox(local ? '✓ A test notification was shown. (When the app is closed you\'ll only get them once this phone is connected.)' : 'Couldn\'t show a notification on this phone.');
+      return;
+    }
+    try {
+      const { data, error } = await M.Cloud.client.functions.invoke('momentum-push', { body: { kind: 'test' } });
+      if (error) throw error;
+      renderBox(data && data.sent ? `✓ Sent from the server to ${data.sent} phone${data.sent === 1 ? '' : 's'}. Lock your phone: it should arrive in a few seconds.` : 'The server found no connected phone. Tap "Connect this phone" and try again.');
+      if (data && !data.sent) { pushOn = false; renderBox(); }
+    } catch (e) {
+      renderBox((local ? '✓ Shown on this phone, but ' : '') + 'the server couldn\'t send it. MOMENTUM\'s notification service may not be switched on yet.');
+    }
   }
 
   function renderNote() {
@@ -108,7 +155,7 @@
   }
 
   M.PWA = {
-    upcoming, schedule, notify, syncPush, askSupportPush, get pushOn() { return pushOn; },
+    upcoming, schedule, notify, syncPush, askSupportPush, allowNotifications, sendTest, renderBox, get pushOn() { return pushOn; },
     get canNotify() { return canNotify(); },
     init() {
       if (web && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { reg = r; }).catch(() => {});
@@ -119,6 +166,10 @@
         if (e.target.checked && canNotify() && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (err) { /* ignore */ } }
         schedule(); renderNote(); syncPush();
       });
+      if ($('notif-allow')) { $('notif-allow').addEventListener('click', allowNotifications); $('notif-test').addEventListener('click', sendTest); }
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) renderBox(); });
+      M.bus.on('view', v => { if (v === 'account') renderBox(); });
+      renderBox();
       const sp = $('p-supportpush');
       if (sp) {
         sp.checked = S().settings.supportPush !== false;

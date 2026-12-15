@@ -206,6 +206,12 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     ok('Turning it on saves the choice (and subscribes this phone)', await app.evaluate(() => Momentum.Store.state.settings.supportPush === true && Notification.permission === 'granted'));
     d = await db(app);
     ok('Ticket and first message are saved', d.tables.momentum_tickets.length === 1 && d.tables.momentum_tickets[0].subject === 'Points missing' && d.tables.momentum_ticket_msgs.length === 1);
+    await app.click('#sup-back'); await app.click('#sup-new'); await app.waitForSelector('#sheet:not([hidden])');
+    await app.waitForTimeout(450); await shot(app, 'app-open-chat-warning');
+    ok('Starting a new chat while one is open warns first', /already have an open chat/.test(await app.textContent('#sheet')) && /Continue that chat/.test(await app.textContent('#sheet')));
+    await app.evaluate(() => [...document.querySelectorAll('#sheet .sheet-option')].find(b => /Continue that chat/.test(b.textContent)).click());
+    await app.waitForSelector('#support-panel:not([hidden])');
+    ok('"Continue that chat" goes back to the open chat', (await app.textContent('#sup-title')) === 'Points missing');
     await adm.click('a.nav[href="#/support"]'); await adm.waitForSelector('tr[data-t]');
     ok('Admin inbox shows the ticket with a "needs reply" badge', /Points missing/.test(await adm.textContent('.main')) && (await adm.textContent('#n-support')) === '1');
     await adm.click('tr[data-t]'); await adm.waitForSelector('#thread .msg');
@@ -229,19 +235,21 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await adm.click('#sup-bye'); await adm.waitForSelector('.solved-banner');
     d = await db(adm);
     ok('"Close with a goodbye" sends the goodbye and solves the ticket', d.tables.momentum_tickets[0].status === 'closed' && d.tables.momentum_tickets[0].solved_by === 'admin@test.dev' && /hope we were able to help/.test(d.tables.momentum_ticket_msgs[d.tables.momentum_ticket_msgs.length - 1].body) && d.tables.momentum_admin_log.some(a => a.action === 'support.solved'));
-    ok('A solved ticket shows a big banner: writing will reopen the chat', /If you send a message, the chat will reopen/.test(await adm.textContent('.solved-banner')) && /Send & reopen/.test(await adm.textContent('#reply button')));
+    await shot(adm, 'admin-closed-ticket');
+    ok('A solved ticket is closed for good: banner, no reply box, no reopen', /can't be reopened/.test(await adm.textContent('.solved-banner')) && !(await adm.$('#reply')) && !(await adm.$('#sup-toggle')));
+    const dl = adm.waitForEvent('download'); await adm.click('#sup-export'); const file = await dl;
+    const exported = JSON.parse(require('fs').readFileSync(await file.path(), 'utf8'));
+    ok('Export JSON saves the whole conversation and its history', exported.tickets.length === 1 && exported.tickets[0].subject === 'Points missing' && exported.tickets[0].messages.length >= 4 && exported.tickets[0].messages.some(m => m.from === 'person') && exported.history.some(h => h.action === 'support.solved') && /\.json$/.test(file.suggestedFilename()), file.suggestedFilename());
     await shot(adm, 'admin-ticket-solved');
     await app.waitForSelector('.sup-solved', { timeout: 9000 });
-    ok('The user sees "This chat is solved" and how to reopen it', /Just write below and this chat will reopen/.test(await app.textContent('.sup-solved')) && /Reopen/.test(await app.textContent('#sup-reply')));
+    await shot(app, 'app-chat-closed');
+    ok('The person sees the chat is closed: no writing, and a "Start a new chat" button', /can't be continued/.test(await app.textContent('.sup-solved')) && await app.isHidden('#sup-compose') && await app.isVisible('.sup-solved [data-newchat]'));
     await app.click('.sup-solved [data-rate="1"]'); await app.waitForTimeout(300);
     ok('The user can rate the help 👍', (await db(app)).tables.momentum_tickets[0].rating === 1 && /Thanks for your feedback/.test(await app.textContent('.sup-solved')));
     await shot(app, 'app-ticket-solved');
-    await app.fill('#sup-text', 'One more thing!'); await app.click('#sup-reply'); await app.waitForTimeout(500);
-    ok('Writing in a solved chat reopens it', (await db(app)).tables.momentum_tickets[0].status === 'open');
-    await adm.waitForSelector('#sup-toggle:has-text("Mark solved")', { timeout: 9000 });
-    ok('The admin sees it reopen live (banner gone, "Mark solved" back)', !(await adm.$('.solved-banner')));
-    await adm.click('#sup-toggle'); await adm.waitForTimeout(300);
-    d = await db(adm);
+    const sneak = await app.evaluate(async () => { const c = window.supabase.createClient('x', 'y', { auth: { storageKey: 'momentum.auth' } }); const t = JSON.parse(localStorage.getItem('mockdb')).tables.momentum_tickets[0]; const m = await c.from('momentum_ticket_msgs').insert({ ticket_id: t.id, user_id: t.user_id, from_admin: false, body: 'sneaky' }); const r = await c.from('momentum_tickets').update({ status: 'open' }).eq('id', t.id); return { msg: !!m.error, reopen: !!r.error }; });
+    d = await db(app);
+    ok('The database refuses writing in or reopening a closed chat', sneak.msg && sneak.reopen && d.tables.momentum_tickets[0].status === 'closed' && !d.tables.momentum_ticket_msgs.some(m => m.body === 'sneaky'), JSON.stringify(sneak));
     ok('Solving a ticket records who solved it', d.tables.momentum_tickets[0].status === 'closed' && d.tables.momentum_tickets[0].solved_by === 'admin@test.dev' && d.tables.momentum_admin_log.some(a => a.action === 'support.solved'));
     await app.click('#sup-back');
     const tid = (await db(app)).tables.momentum_tickets[0].id;
@@ -250,6 +258,14 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await app.click('#sup-back');
     await app.goto(BASE + '/index.html#settings'); await app.waitForTimeout(300);
     ok('Settings has a "Support replies" notification switch', await app.isChecked('#p-supportpush'));
+    ok('Settings shows whether notifications work on this phone', await app.isVisible('#notif-box') && (await app.textContent('#notif-text')).length > 10, await app.textContent('#notif-text'));
+    await app.click('#notif-allow'); await app.waitForFunction(() => !/Connecting/.test(document.getElementById('notif-result').textContent), null, { timeout: 8000 });
+    ok('"Allow notifications" asks the phone and says what happened', /Allowed|Done/.test(await app.textContent('#notif-result')) && await app.isVisible('#notif-test'), await app.textContent('#notif-result'));
+    await app.evaluate(() => document.getElementById('notif-box').scrollIntoView({ block: 'center' })); await shot(app, 'app-notif-settings');
+    if (await app.isVisible('#notif-test')) {
+      await app.click('#notif-test'); await app.waitForFunction(() => !document.getElementById('notif-result').hidden && !/Sending/.test(document.getElementById('notif-result').textContent), null, { timeout: 6000 }).catch(async () => console.log('DBG', await app.evaluate(async () => { const t = Date.now(); try { await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('x')), 1000))]); } catch (e) { return 'rej ' + (Date.now() - t) + ' ' + window.Momentum.PWA.pushOn; } return 'res'; }), await app.textContent('#notif-result'), await app.evaluate(() => document.getElementById('notif-result').hidden)));
+      ok('"Send a test notification" reports what happened', /✓|server|connected|phone|Couldn't/.test(await app.textContent('#notif-result')), await app.textContent('#notif-result'));
+    }
     await app.goto(BASE + '/index.html#today');
 
     /* ---------- admin team: a support agent ---------- */
@@ -260,6 +276,9 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     ok('Admin adds a support agent, and it is logged', d.tables.momentum_admins[0].role === 'support' && d.tables.momentum_admin_log.some(a => a.action === 'team.added' && a.user_email === 'helper@test.dev'));
     const c3 = await b.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block' }); c3.setDefaultTimeout(10000);
     const sp = await c3.newPage(); sp.on('pageerror', e => errs.push(e.message));
+    { const t0 = d.tables.momentum_tickets[0], now = new Date().toISOString();
+      d.tables.momentum_tickets.push({ ...t0, id: 't-second', subject: 'Streak question', status: 'open', solved_by: null, solved_at: null, claimed_by: null, rating: null, rated_at: null, created_at: now, updated_at: now, user_msg_at: now, admin_msg_at: null });
+      d.tables.momentum_ticket_msgs.push({ id: 'm-second', ticket_id: 't-second', user_id: t0.user_id, from_admin: false, body: 'Did my streak reset?', created_at: now }); }
     await sp.goto(BASE + '/admin/'); await sp.evaluate(x => localStorage.setItem('mockdb', x), JSON.stringify(d)); await sp.reload();
     await sp.click('#l-switch'); await sp.fill('#l-email', 'helper@test.dev'); await sp.fill('#l-pass', 'helperpass1'); await sp.click('#l-btn');
     await sp.waitForSelector('[data-f="all"]'); await sp.click('[data-f="all"]'); await sp.waitForSelector('tr[data-t]');
@@ -271,7 +290,7 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     ok('A support agent can\'t use admin commands', /Your role can't use/.test(await sp.textContent('#term-out')));
     const leak = await sp.evaluate(async () => { const c = window.supabase.createClient('x', 'y', { auth: { storageKey: 'momentum.admin.auth' } }); const u = await c.from('momentum_users').select('*'); const up = await c.from('momentum_users').update({ points: 1 }).eq('email', 'priya@test.dev'); const after = JSON.parse(localStorage.getItem('mockdb')).tables.momentum_users.find(x => x.email === 'priya@test.dev'); return { n: (u.data || []).length, unchanged: after.points !== 1 }; });
     ok('A support agent can\'t read or change user data', leak.n === 0 && leak.unchanged, JSON.stringify(leak));
-    await sp.waitForSelector('[data-f="all"]'); await sp.click('[data-f="all"]'); await sp.click('tr[data-t]'); await sp.waitForSelector('#thread .msg');
+    await sp.waitForSelector('[data-f="all"]'); await sp.click('[data-f="all"]'); await sp.click('tr[data-t="t-second"]'); await sp.waitForSelector('#thread .msg');
     await sp.fill('#reply-text', 'Following up: all good now?'); await sp.press('#reply-text', 'Enter'); await sp.waitForTimeout(300);
     await shot(sp, 'admin-support-agent');
     await adm.evaluate(x => localStorage.setItem('mockdb', x), JSON.stringify(await db(sp)));
@@ -280,7 +299,7 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await adm.click('a.nav[href="#/support"]'); await adm.click('a.nav[href="#/team"]'); await adm.waitForSelector('tr[data-email="helper@test.dev"]');
     const hrow = await adm.$$eval('tr[data-email="helper@test.dev"] td', tds => tds.map(t => t.textContent.trim()));
     const arow = await adm.$$eval('tr[data-email="admin@test.dev"] td', tds => tds.map(t => t.textContent.trim()));
-    ok('Team page counts each person\'s replies, solved tickets and logins', hrow[3] === '1' && hrow[5] === '1' && arow[2] === '2' && arow[3] === '2', hrow.join('|') + ' / ' + arow.join('|'));
+    ok('Team page counts each person\'s replies, solved tickets and logins', hrow[3] === '1' && hrow[5] === '1' && arow[2] === '1' && arow[3] === '2', hrow.join('|') + ' / ' + arow.join('|'));
     ok('Team activity shows who logged in', /helper@test\.dev logged in/.test(await adm.textContent('.feed')));
     await shot(adm, 'admin-team');
 
