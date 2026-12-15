@@ -766,3 +766,9 @@ body.privacy-open { overflow: hidden; }
 /* while dressing up the stage is smaller: keep it clean, just you and MOMO */
 .room-grid.dressing .room-window, .room-grid.dressing .room-plant { opacity: 0; }
 @media (min-width: 561px) { .room-window { left: 60%; } }
+
+/* support chat: "notify me when they reply" */
+.sup-push { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 10px 12px; border-radius: 16px; background: color-mix(in srgb, var(--calm) 12%, var(--surface)); font-size: 14px; }
+.sup-push > span { flex: 1; }
+.sup-push-x { border: 0; background: none; color: var(--ink-2); font-size: 16px; cursor: pointer; padding: 4px 6px; }
+.sup-panel { grid-template-rows: auto 1fr auto auto; }

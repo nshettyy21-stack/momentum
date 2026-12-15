@@ -115,6 +115,7 @@ Locked items can be tried on before buying.
 - **Privacy page:** opens full screen with Back and ✕, and scrolls properly, even on top of sign-up.
 - **Simple Account page:** your profile, account, plan and help on the front; everything else behind the ⚙️ **Settings** button (or `#settings`), grouped into Reminders, MOMO, Look and sound, Caregiver and Your data.
 - **Help & support:** Account → Help & support opens a live chat ticket that the team answers from the admin console. Replies show up within seconds, with a badge and a toast. People can also email nshettyy21@gmail.com.
+  - **Support reply notifications:** when support replies, the phone gets "💬 MOMENTUM support replied" with a short preview, even when it's locked, and tapping it opens that chat. The admin console sends it straight away, and the server re-checks every 5 minutes as a backup. Nothing is sent if the person already read it, or turned **Settings → Support replies** off. The chat offers to turn it on.
 - **Easter egg:** tap "MOMENTUM · version 1.0" at the bottom of Account 7 times to open the story of MOMENTUM: its goal, why it was built, the vision, and who made it.
 
 ## Verified points (no loopholes)

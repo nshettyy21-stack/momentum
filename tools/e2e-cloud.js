@@ -192,6 +192,18 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await app.fill('#sup-subj', 'Points missing'); await app.fill('#sup-msg', 'My walk points did not show up');
     await app.click('#sup-send'); await app.waitForSelector('#support-panel:not([hidden])');
     ok('User opens a support ticket and a chat opens', /did not show up/.test(await app.textContent('#sup-thread')));
+    ok('If notifications are blocked, the chat says how to allow them', await app.isVisible('#sup-push') && /blocked/.test(await app.textContent('#sup-push')), await app.textContent('#sup-push'));
+    // a phone that hasn't been asked yet (headless browsers always say "blocked", so this stands in for the real prompt)
+    await ctx.addInitScript(() => {
+      let perm = 'default';
+      const N = function () {}; Object.defineProperty(N, 'permission', { get: () => perm });
+      N.requestPermission = async () => { perm = 'granted'; return perm; };
+      window.Notification = N;
+    });
+    await app.reload(); await app.waitForSelector('.sup-item'); await app.click('.sup-item'); await app.waitForSelector('#support-panel:not([hidden])');
+    ok('The chat offers a notification when support replies', await app.isVisible('#sup-push') && /notification when we reply/.test(await app.textContent('#sup-push')) && await app.isVisible('#sup-push-on'), await app.textContent('#sup-push'));
+    await app.click('#sup-push-on'); await app.waitForTimeout(400);
+    ok('Turning it on saves the choice (and subscribes this phone)', await app.evaluate(() => Momentum.Store.state.settings.supportPush === true && Notification.permission === 'granted'));
     d = await db(app);
     ok('Ticket and first message are saved', d.tables.momentum_tickets.length === 1 && d.tables.momentum_tickets[0].subject === 'Points missing' && d.tables.momentum_ticket_msgs.length === 1);
     await adm.click('a.nav[href="#/support"]'); await adm.waitForSelector('tr[data-t]');
@@ -200,6 +212,8 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await adm.fill('#reply-text', 'Added them back, sorry about that!'); await adm.press('#reply-text', 'Enter');
     await app.waitForFunction(() => /Added them back/.test(document.getElementById('sup-thread').textContent), null, { timeout: 9000 });
     ok('The reply shows up live in the user\'s chat', true);
+    await adm.waitForTimeout(200);
+    ok('Replying asks the server to notify their phone straight away', ((await db(adm)).fnCalls || []).some(c => c.name === 'momentum-push' && c.body && c.body.kind === 'support' && c.by === 'admin@test.dev'));
     await shot(app, 'app-support-chat'); await shot(adm, 'admin-support-ticket');
     await app.fill('#sup-text', 'Thank you!'); await app.click('#sup-reply');
     await adm.waitForFunction(() => /Thank you!/.test(document.getElementById('thread').textContent), null, { timeout: 9000 });
@@ -224,10 +238,19 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await shot(app, 'app-ticket-solved');
     await app.fill('#sup-text', 'One more thing!'); await app.click('#sup-reply'); await app.waitForTimeout(500);
     ok('Writing in a solved chat reopens it', (await db(app)).tables.momentum_tickets[0].status === 'open');
+    await adm.waitForSelector('#sup-toggle:has-text("Mark solved")', { timeout: 9000 });
+    ok('The admin sees it reopen live (banner gone, "Mark solved" back)', !(await adm.$('.solved-banner')));
     await adm.click('#sup-toggle'); await adm.waitForTimeout(300);
     d = await db(adm);
     ok('Solving a ticket records who solved it', d.tables.momentum_tickets[0].status === 'closed' && d.tables.momentum_tickets[0].solved_by === 'admin@test.dev' && d.tables.momentum_admin_log.some(a => a.action === 'support.solved'));
     await app.click('#sup-back');
+    const tid = (await db(app)).tables.momentum_tickets[0].id;
+    await app.goto(BASE + '/index.html#chat=' + tid); await app.waitForSelector('#support-panel:not([hidden])', { timeout: 9000 });
+    ok('Tapping the notification opens that support chat', (await app.textContent('#sup-title')) === 'Points missing' && /#account$/.test(app.url()));
+    await app.click('#sup-back');
+    await app.goto(BASE + '/index.html#settings'); await app.waitForTimeout(300);
+    ok('Settings has a "Support replies" notification switch', await app.isChecked('#p-supportpush'));
+    await app.goto(BASE + '/index.html#today');
 
     /* ---------- admin team: a support agent ---------- */
     await adm.click('a.nav[href="#/team"]'); await adm.waitForSelector('#team-add');

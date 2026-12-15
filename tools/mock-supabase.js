@@ -348,7 +348,9 @@
         };
       }
     };
-    return { auth, from, rpc, storage };
+    // edge functions: record what was asked (the admin console asks momentum-push to send support replies now)
+    const functions = { invoke(name, o) { const d = db(); d.fnCalls = (d.fnCalls || []).concat([{ name, body: (o && o.body) || null, by: (cur() || {}).email || null }]); save(d); return ok({ supportSent: 0 }); } };
+    return { auth, from, rpc, storage, functions };
   }
   window.supabase = { createClient };
 })();

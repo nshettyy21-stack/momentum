@@ -64,7 +64,8 @@
       if (!pushReady()) { pushOn = false; renderNote(); return; }
       const r = reg || await navigator.serviceWorker.ready;
       let sub = await r.pushManager.getSubscription();
-      const want = S().settings.reminders && Notification.permission === 'granted';
+      // reminders, or support replies (on unless turned off), both need this phone subscribed
+      const want = (S().settings.reminders || S().settings.supportPush !== false) && Notification.permission === 'granted';
       const sb = M.Cloud.client;
       if (!want) {
         if (sub) { await sb.from('momentum_push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
@@ -95,8 +96,20 @@
     else n.textContent = 'Turn reminders off and on again to allow notifications.';
   }
 
+  /** Ask to be notified about support replies (from the chat). Returns true when this phone will get them. */
+  async function askSupportPush() {
+    if (!canNotify()) return false;
+    if (Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) { /* ignore */ } }
+    if (Notification.permission !== 'granted') return false;
+    M.Store.update(s => { s.settings.supportPush = true; });
+    const t = $('p-supportpush'); if (t) t.checked = true;
+    await syncPush();
+    return pushOn;
+  }
+
   M.PWA = {
-    upcoming, schedule, notify, syncPush, get pushOn() { return pushOn; },
+    upcoming, schedule, notify, syncPush, askSupportPush, get pushOn() { return pushOn; },
+    get canNotify() { return canNotify(); },
     init() {
       if (web && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { reg = r; }).catch(() => {});
       window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('install-row').hidden = false; });
@@ -105,6 +118,20 @@
       $('p-reminders').addEventListener('change', async e => {
         if (e.target.checked && canNotify() && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (err) { /* ignore */ } }
         schedule(); renderNote(); syncPush();
+      });
+      const sp = $('p-supportpush');
+      if (sp) {
+        sp.checked = S().settings.supportPush !== false;
+        sp.addEventListener('change', async e => {
+          if (e.target.checked) { if (!(await askSupportPush())) { M.UI.toast('Allow notifications for MOMENTUM in your phone settings first.'); } }
+          else { M.Store.update(s => { s.settings.supportPush = false; }); syncPush(); }
+        });
+      }
+      // the service worker asks an open app to go somewhere (a tapped notification) or refresh the chat
+      if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', ev => {
+        const d = ev.data || {};
+        if (d.type === 'open' && d.url) { const h = (d.url.split('#')[1] || ''); if (h) location.hash = '#' + h; }
+        if (d.type === 'support-reply' && M.Support) M.Support.refresh();
       });
       M.bus.on('store', () => { schedule(); });
       // re-plan just after midnight and whenever the app comes back to the front

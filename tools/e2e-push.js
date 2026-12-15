@@ -8,7 +8,7 @@ const DENO = process.env.DENO || 'deno';
 const results = []; const ok = (n, c, i = '') => results.push([c ? 'PASS' : 'FAIL', n, i]);
 
 /* ---------- fake PostgREST ---------- */
-const T = { momentum_push_config: [{ id: 1, vapid_public: null, vapid_private: null, cron_secret: 'cron-123' }], momentum_push_subs: [], momentum_push_sent: [], momentum_users: [], momentum_announcements: [] };
+const T = { momentum_push_config: [{ id: 1, vapid_public: null, vapid_private: null, cron_secret: 'cron-123' }], momentum_push_subs: [], momentum_push_sent: [], momentum_users: [], momentum_announcements: [], momentum_tickets: [], momentum_ticket_msgs: [] };
 function filt(rows, q) {
   for (const [k, v] of q) {
     if (k === 'select' || k === 'order') continue;
@@ -28,6 +28,8 @@ const rest = http.createServer((q, s) => {
   let body = ''; q.on('data', c => body += c); q.on('end', () => {
     const u = new URL(q.url, 'http://x'), table = u.pathname.replace('/rest/v1/', '');
     if (!q.headers.apikey) { s.writeHead(401); return s.end('no key'); }
+    // the support check: only a support person's own login says yes
+    if (table === 'rpc/is_momentum_staff') { s.setHeader('Content-Type', 'application/json'); return s.end(JSON.stringify(q.headers.authorization === 'Bearer staff-jwt')); }
     const rows = T[table]; if (!rows) { s.writeHead(404); return s.end('no table ' + table); }
     const params = [...u.searchParams.entries()];
     const hit = filt(rows, params);
@@ -117,6 +119,34 @@ const hm = mins => { mins = ((mins % 1440) + 1440) % 1440; return String(Math.fl
     T.momentum_push_sent.length = 0; T.momentum_users[0].data.log[n.day] = { tasks: { 't-walk': 'done' }, doses: { ['m-bp@' + hm(nowM - 3)]: 'taken' } };
     await fetch(F, { method: 'POST', headers: { 'x-cron': 'cron-123' } });
     ok('Things already done are not reminded', pushes.length === before);
+
+    // support replies: a notification for each new reply the person hasn't read yet
+    const iso = ms => new Date(Date.now() + ms).toISOString();
+    T.momentum_tickets.push({ id: 5, user_id: U1, subject: 'Points missing', last_from: 'admin', updated_at: iso(-60000), user_seen_at: iso(-3600000), user_pushed_at: null });
+    T.momentum_tickets.push({ id: 6, user_id: U1, subject: 'Already read', last_from: 'admin', updated_at: iso(-60000), user_seen_at: iso(-1000), user_pushed_at: null });
+    T.momentum_tickets.push({ id: 8, user_id: U1, subject: 'Waiting on us', last_from: 'user', updated_at: iso(-60000), user_seen_at: null, user_pushed_at: null });
+    T.momentum_ticket_msgs.push({ id: 1, ticket_id: 5, from_admin: false, body: 'My points are missing', at: iso(-120000) });
+    T.momentum_ticket_msgs.push({ id: 2, ticket_id: 5, from_admin: true, body: 'Fixed! I have added the missing points to your account.', at: iso(-60000) });
+    T.momentum_users[1].data.settings.supportPush = false;
+    T.momentum_tickets.push({ id: 7, user_id: U2, subject: 'Alerts off', last_from: 'admin', updated_at: iso(-60000), user_seen_at: null, user_pushed_at: null });
+    const b2 = pushes.length;
+    const r3 = await (await fetch(F, { method: 'POST', headers: { 'x-cron': 'cron-123' } })).json();
+    const sup = pushes.slice(b2);
+    ok('An unread support reply reaches the phone (the 5-minute check)', sup.length === 1 && sup[0].path === '/sub/a' && r3.supportSent === 1, JSON.stringify(r3));
+    if (ece) {
+      const m = JSON.parse(ece.decrypt(sup[0].body, { version: 'aes128gcm', privateKey: ecdh, authSecret: keys.auth }).toString());
+      ok('It says support replied, shows the reply and opens that chat', m.title === '💬 MOMENTUM support replied' && /added the missing points/.test(m.body) && m.tag === 'support-5' && m.url === './index.html#chat=5', JSON.stringify(m));
+    }
+    ok('Replies already read, waiting on us, or with alerts off are not sent', !pushes.slice(b2).some(p => p.path === '/sub/b') && sup.length === 1);
+    ok('The reply is remembered, so it is sent once', !!T.momentum_tickets.find(t => t.id === 5).user_pushed_at);
+    await fetch(F, { method: 'POST', headers: { 'x-cron': 'cron-123' } });
+    ok('Running again does not repeat it', pushes.length === b2 + 1);
+    // a new reply, and the admin console asks for it straight away
+    Object.assign(T.momentum_tickets.find(t => t.id === 5), { updated_at: iso(1000) });
+    ok('Only support staff can ask for an instant send', (await fetch(F, { method: 'POST', body: JSON.stringify({ kind: 'support' }), headers: { 'Content-Type': 'application/json' } })).status === 403
+      && (await fetch(F, { method: 'POST', body: JSON.stringify({ kind: 'support' }), headers: { 'Content-Type': 'application/json', Authorization: 'Bearer someone-else' } })).status === 403);
+    const r4 = await (await fetch(F, { method: 'POST', body: JSON.stringify({ kind: 'support' }), headers: { 'Content-Type': 'application/json', Authorization: 'Bearer staff-jwt' } })).json();
+    ok('The admin console\'s instant send delivers the new reply', r4.supportSent === 1 && pushes.length === b2 + 2, JSON.stringify(r4));
     // streak nudge logic (pure function)
     fs.writeFileSync(path.join(tmp, 't.ts'), `import { dueReminders } from ${JSON.stringify('file://' + FN)};
 const now = new Date('2026-12-14T14:35:00Z'); // 20:05 IST

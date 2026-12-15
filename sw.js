@@ -1,7 +1,7 @@
 /* MOMENTUM service worker: offline support for the installed app.
    App files: network first (so every release shows up straight away), cached copy when offline.
    Google Fonts: cached after first use. The MOMO chat API is never cached. */
-const CACHE = 'momentum-v7';
+const CACHE = 'momentum-v8';
 const CORE = ['./index.html', './css/app.css', './css/momo.css', './css/glass.css', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', e => {
@@ -30,12 +30,24 @@ self.addEventListener('fetch', e => {
   }));
 });
 // Phone notifications sent by the momentum-push function (dose and task reminders, streak nudge, announcements)
+// and "MOMENTUM support replied" (tag support-<ticket>; skipped while the app is open in front of you)
 self.addEventListener('push', e => {
   let m = {}; try { m = e.data ? e.data.json() : {}; } catch (err) { m = { title: 'MOMENTUM', body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(m.title || 'MOMENTUM', { body: m.body || '', tag: m.tag || undefined, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: m.url || './index.html#today' } }));
+  e.waitUntil((async () => {
+    if (String(m.tag || '').startsWith('support-')) {
+      const ws = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const seen = ws.find(w => w.visibilityState === 'visible' && w.focused);
+      if (seen) { seen.postMessage({ type: 'support-reply', url: m.url }); return; }
+    }
+    await self.registration.showNotification(m.title || 'MOMENTUM', { body: m.body || '', tag: m.tag || undefined, renotify: String(m.tag || '').startsWith('support-'), icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: m.url || './index.html#today' } });
+  })());
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const url = (e.notification.data && e.notification.data.url) || './index.html#today';
-  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(ws => ws.length ? ws[0].focus() : self.clients.openWindow(url)));
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
+    // an open app goes to the right place (e.g. the support chat); otherwise open one there
+    if (ws.length) { ws[0].postMessage({ type: 'open', url }); return ws[0].focus(); }
+    return self.clients.openWindow(url);
+  }));
 });

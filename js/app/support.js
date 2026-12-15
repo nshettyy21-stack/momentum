@@ -115,6 +115,43 @@
     if (wasN && msgs.length > wasN && msgs[msgs.length - 1].from_admin && M.Sound) M.Sound.play('notify');
     if (atBottom || !wasN) th.scrollTop = th.scrollHeight;
   }
+  /* "Notify me when they reply": shown in the chat until this phone gets support notifications */
+  const ASKED = 'momentum.supportPushAsk';
+  function pushPrompt() {
+    const p = $('support-panel'); if (!p) return;
+    let bar = $('sup-push');
+    if (!bar) { bar = U().el('div', { id: 'sup-push', class: 'sup-push', role: 'status' }); p.insertBefore(bar, $('sup-compose')); }
+    const iosNotInstalled = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
+    let dismissed = false; try { dismissed = localStorage.getItem(ASKED) === 'no'; } catch (e) { /* ignore */ }
+    const P = M.PWA, granted = typeof Notification !== 'undefined' && Notification.permission === 'granted';
+    const done = P && P.pushOn && granted && M.Store.state.settings.supportPush !== false;
+    if (done || dismissed || !(M.Cloud && M.Cloud.user)) { bar.hidden = true; return; }
+    bar.hidden = false;
+    if (iosNotInstalled && !(P && P.canNotify)) {
+      bar.innerHTML = '<span>🔔 To get a notification when we reply on iPhone, add MOMENTUM to your Home Screen (Share → Add to Home Screen).</span><button class="sup-push-x" type="button" aria-label="Hide">✕</button>';
+    } else if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
+      bar.innerHTML = '<span>🔕 Notifications are blocked for MOMENTUM. Allow them in your phone\'s settings to hear when we reply.</span><button class="sup-push-x" type="button" aria-label="Hide">✕</button>';
+    } else if (P && P.canNotify) {
+      bar.innerHTML = '<span>🔔 Get a notification when we reply, even when your phone is locked.</span><button class="btn btn-primary btn-sm" type="button" id="sup-push-on">Turn on</button><button class="sup-push-x" type="button" aria-label="Not now">✕</button>';
+      $('sup-push-on').addEventListener('click', async () => {
+        const ok = await P.askSupportPush();
+        M.UI.toast(ok ? '🔔 You\'ll get a notification when support replies.' : granted || Notification.permission === 'granted' ? 'Notifications are on while the app is open. Try again in a moment.' : 'Notifications weren\'t allowed.');
+        pushPrompt();
+      });
+    } else { bar.hidden = true; return; }
+    bar.querySelector('.sup-push-x').addEventListener('click', () => { try { localStorage.setItem(ASKED, 'no'); } catch (e) { /* ignore */ } bar.hidden = true; });
+  }
+  /** A tapped notification opens the app at #chat=<ticket>: open that conversation. */
+  async function openFromHash() {
+    const m = /^#chat=(\d+)/.exec(location.hash); if (!m) return;
+    history.replaceState(null, '', '#account');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    // the login may still be loading: try for a few seconds
+    for (let i = 0; i < 12; i++) {
+      if (M.Cloud && M.Cloud.user) { await loadTickets(); render(); const t = tickets.find(x => String(x.id) === m[1]); if (t) return openChat(t); }
+      await new Promise(r => setTimeout(r, 500));
+    }
+  }
   function openChat(t) {
     if (!t) return;
     open = t; msgs = [];
@@ -144,6 +181,7 @@
     $('sup-thread').innerHTML = '';
     p.hidden = false; document.body.classList.add('sup-open');
     if (p.animate && !document.documentElement.classList.contains('reduce-motion')) p.animate([{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.2,.9,.25,1.08)' });
+    pushPrompt();
     loadMsgs(); clearInterval(poll); poll = setInterval(loadMsgs, 4000);
     setTimeout(() => $('sup-text').focus(), 50);
   }
@@ -162,6 +200,8 @@
       clearInterval(bgPoll); bgPoll = setInterval(() => { if (!document.hidden && !open) refresh(); }, 45000);
       document.addEventListener('visibilitychange', () => { if (!document.hidden && !open) refresh(); });
       M.bus.on('account', refresh);
+      window.addEventListener('hashchange', () => { if (/^#chat=/.test(location.hash)) openFromHash(); });
+      if (/^#chat=/.test(location.hash)) setTimeout(openFromHash, 1400);
     }
   };
 })(window.Momentum = window.Momentum || {});
