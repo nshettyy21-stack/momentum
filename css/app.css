@@ -875,3 +875,4 @@ button.chip-refill:hover { background: color-mix(in srgb, var(--c-health) 20%, t
 .shot-view img { max-width: 100%; max-height: 80vh; border-radius: 12px; align-self: center; }
 .shot-view .btn { color: #fff; }
 .sup-attach-lbl { cursor: pointer; }
+#sup-back { white-space: nowrap; flex-shrink: 0; }
