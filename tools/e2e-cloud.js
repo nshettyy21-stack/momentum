@@ -325,9 +325,12 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
 
     /* ---------- Christmas, switched on from the admin ---------- */
     await adm.click('a.nav[href="#/settings"]'); await adm.waitForSelector('#season-form');
-    await adm.check('#season-form [name=on]'); await adm.click('#season-form button[type=submit]'); await adm.waitForTimeout(300);
+    await adm.click('.fest-pick[data-fest="diwali"]');
+    ok('Picking Diwali fills in its date and end date', (await adm.inputValue('#season-form [name=day]')) !== '' && (await adm.inputValue('#season-form [name=ends]')) > (await adm.inputValue('#season-form [name=day]')));
+    await adm.click('.fest-pick[data-fest="christmas"]');
+    await adm.click('#season-form button[type=submit]'); await adm.waitForTimeout(300);
     d = await db(adm);
-    ok('Admin turns on Christmas for everyone', d.tables.momentum_settings[0].season === 'christmas' && d.tables.momentum_admin_log.some(a => a.action === 'settings.season'));
+    ok('Admin turns on Christmas for everyone', d.tables.momentum_settings[0].season === 'christmas' && /-12-25$/.test(d.tables.momentum_settings[0].season_day || '') && d.tables.momentum_admin_log.some(a => a.action === 'settings.season'));
     await app.goto(BASE + '/index.html#today'); await app.reload(); await app.waitForSelector('html.xmas', { timeout: 6000 });
     ok('The app turns festive', await app.isVisible('#xmas-card') && await app.isVisible('canvas.snow'));
     await shot(app, 'app-christmas');

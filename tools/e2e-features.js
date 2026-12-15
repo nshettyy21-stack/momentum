@@ -260,6 +260,31 @@ const srv = http.createServer((q, s) => { const p = path.join(ROOT, decodeURICom
     await p.context().close();
   }
 
+  // ---- every festival mode: look, moving effect, card, gift, dress-up for you and MOMO
+  for (const [id, name, top] of [['diwali', 'Diwali', 'diwali-kurta'], ['holi', 'Holi', 'holi-tee'], ['newyear', 'New Year', null], ['halloween', 'Halloween', 'pumpkin-tee'], ['sankranti', 'Makar Sankranti', 'kite-kurta']]) {
+    const p = await open({}, `?season=${id}#today`);
+    await p.waitForSelector('#xmas-card:not([hidden])');
+    const look = await p.evaluate(x => ({ cls: document.documentElement.classList.contains('ev-' + x) && document.documentElement.classList.contains('festive') && !document.documentElement.classList.contains('xmas'), fx: !!document.querySelector('canvas.snow'), card: document.getElementById('xmas-card').textContent }), id);
+    ok(`${name}: its own colours, moving effect and festival card`, look.cls && look.fx && look.card.includes(name), look.card.slice(0, 60));
+    const pts = await p.evaluate(() => Momentum.Store.state.points);
+    await p.click('#xmas-gift'); await p.waitForTimeout(200);
+    const got = await p.evaluate(() => Momentum.Store.state.points) - pts;
+    await p.click('#xmas-dress'); await p.waitForTimeout(250);
+    const st = await p.evaluate(x => { const s = Momentum.Store.state, e = Momentum.Season.EVENTS[x]; return { av: Object.entries(e.avatar).every(([k, v]) => s.avatar[k] === v), momo: Object.entries(e.momo).every(([k, v]) => s.wardrobe.equipped[k] === v), hist: s.history[0] && s.history[0].label }; }, id);
+    ok(`${name}: daily gift, and one tap dresses you and MOMO`, got >= 5 && got <= 20 && st.av && st.momo, JSON.stringify(st));
+    if (top) ok(`${name}: festival outfit is free while it runs`, await p.evaluate(t => Momentum.Closet.avRule(t).kind === 'free' && Momentum.Closet.visible(Momentum.Closet.AV_BY[t]), top));
+    await shot(p, 'festival-' + id);
+    await p.click('#xmas-undress'); await p.waitForTimeout(200);
+    ok(`${name}: back to your usual look`, await p.evaluate(x => { const e = Momentum.Season.EVENTS[x]; return !Object.entries(e.avatar).every(([k, v]) => Momentum.Store.state.avatar[k] === v); }, id));
+    ok(`No console errors (${name})`, p.errors.length === 0, p.errors.slice(0, 3).join(' | '));
+    await p.context().close();
+  }
+  {
+    const p = await open({}, '?season=halloween#today');
+    ok('Festival items of other festivals stay hidden until their time', await p.evaluate(() => !Momentum.Closet.visible(Momentum.Closet.AV_BY['diwali-kurta']) && Momentum.Closet.visible(Momentum.Closet.AV_BY['witch-hat']) && !Momentum.Closet.visibleMomo(Momentum.Wardrobe.byId['kite'])));
+    await p.context().close();
+  }
+
   // ---- installable app
   {
     const p = await open();

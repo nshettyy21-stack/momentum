@@ -319,8 +319,9 @@
         if (!need || sameDay.filter(r => r.kind === 'task').length < need) return reject(kind, id, 'Finish your daily goal first.');
         const x = Math.random() * 100; label = 'Scratch card'; pts = x < 30 ? 5 : x < 60 ? 10 : x < 80 ? 15 : x < 92 ? 20 : x < 98 ? 30 : 50;
       } else if (kind === 'gift') {
-        if (st.season !== 'christmas' || (st.season_ends && today > st.season_ends)) return reject(kind, id, 'There is no gift today.');
-        label = 'Christmas gift'; pts = [5, 10, 10, 15, 15, 20][Math.floor(Math.random() * 6)];
+        const FEST = { christmas: 'Christmas', diwali: 'Diwali', holi: 'Holi', newyear: 'New Year', halloween: 'Halloween', sankranti: 'Makar Sankranti' };
+        if (!FEST[st.season] || (st.season_ends && today > st.season_ends)) return reject(kind, id, 'There is no gift today.');
+        label = FEST[st.season] + ' gift'; pts = [5, 10, 10, 15, 15, 20][Math.floor(Math.random() * 6)];
       } else return reject(kind, id, 'Unknown kind of points.');
       pts = Math.max(0, Math.min(pts, (st.daily_max == null ? 400 : st.daily_max) - earned));
       add({ day, kind, ref, label, pts, status, verified, proof: verified === 'photo' ? a.p_proof : null, meta });

@@ -175,7 +175,29 @@
     { id: 'dino-tail', name: 'Dino costume tail', slot: 'back', cat: 'seasonal', price: 110, color: '#5ED6B4', tags: ['halloween', 'funny'],
       layers: { back: `<path d="M150,170 C180,176 204,190 226,206 C200,208 176,202 150,196 Z" fill="#5ED6B4" stroke="${L}" stroke-width="3" stroke-linejoin="round"/>
         <path d="M168,176 l6,-10 4,12 M188,184 l6,-9 3,12 M206,194 l6,-8 2,10" fill="#43B896" stroke="${L}" stroke-width="2.5" stroke-linejoin="round"/>`,
-        head: `<path d="M64,30 l8,-14 8,12 M92,22 l8,-16 8,16 M120,26 l8,-12 8,14" fill="#5ED6B4" stroke="${L}" stroke-width="3" stroke-linejoin="round"/>` } }
+        head: `<path d="M64,30 l8,-14 8,12 M92,22 l8,-16 8,16 M120,26 l8,-12 8,14" fill="#5ED6B4" stroke="${L}" stroke-width="3" stroke-linejoin="round"/>` } },
+    /* festival outfits (free while their festival runs; season says which) */
+    { id: 'marigold', name: 'Marigold garland', slot: 'neck', cat: 'seasonal', price: 90, color: '#FF9F1C', tags: ['festive', 'diwali'], season: ['diwali', 'sankranti'],
+      layers: { neck: `<path d="M38,148 Q100,196 162,148" fill="none" stroke="#3F7A1E" stroke-width="3"/>
+        <g stroke="${L}" stroke-width="1.6">${[[40,151,'#FF9F1C'],[52,161,'#FFD23F'],[64,169,'#FF9F1C'],[77,175,'#FFD23F'],[90,178,'#FF9F1C'],[103,179,'#FFD23F'],[116,177,'#FF9F1C'],[129,172,'#FFD23F'],[141,165,'#FF9F1C'],[152,157,'#FFD23F'],[161,149,'#FF9F1C']].map(([x,y,c]) => `<circle cx="${x}" cy="${y}" r="7.5" fill="${c}"/><circle cx="${x}" cy="${y}" r="2.6" fill="#E86A00" stroke="none"/>`).join('')}</g>
+        <path d="M100,180 L100,200" stroke="#3F7A1E" stroke-width="3"/><circle cx="100" cy="204" r="6" fill="#E5484D" stroke="${L}" stroke-width="1.6"/>` } },
+    { id: 'holi-paint', name: 'Holi colours', slot: 'face', cat: 'seasonal', price: 60, color: '#E83E8C', tags: ['festive', 'holi', 'funny'], season: 'holi',
+      layers: { face: `<g opacity=".85"><path d="M50,98 c-8,-6 -6,-18 4,-18 c6,-8 18,-2 14,8 c8,4 2,16 -6,12 c-2,8 -14,6 -12,-2 Z" fill="#E83E8C"/>
+        <path d="M140,94 c-6,-8 4,-18 12,-12 c8,-6 16,4 10,10 c6,8 -4,16 -10,10 c-6,6 -16,-2 -12,-8 Z" fill="#FFC107"/>
+        <circle cx="132" cy="70" r="6" fill="#20C997"/><circle cx="64" cy="66" r="5" fill="#4C6EF5"/><circle cx="118" cy="148" r="7" fill="#7950F2"/><circle cx="76" cy="156" r="5" fill="#20C997"/></g>` } },
+    { id: 'party-hat', name: 'Party hat', slot: 'head', cat: 'seasonal', price: 70, color: '#7950F2', tags: ['festive', 'newyear', 'fun'], season: 'newyear',
+      layers: { head: `<g transform="rotate(-12 100 40)"><path d="M70,48 L100,-22 L130,48 Z" fill="#7950F2" stroke="${L}" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M80,26 L120,26 M74,40 L126,40 M88,8 L112,8" stroke="#FFD43B" stroke-width="5"/>
+        <circle cx="100" cy="-24" r="8" fill="#FF6B9A" stroke="${L}" stroke-width="2.5"/><path d="M66,48 Q100,56 134,48" fill="none" stroke="${L}" stroke-width="3"/></g>` } },
+    { id: 'witch-hat', name: 'Witch hat', slot: 'head', cat: 'seasonal', price: 90, color: '#4B2A6A', tags: ['halloween', 'spooky'], season: 'halloween', hidesSprout: true,
+      layers: { head: `<ellipse cx="100" cy="50" rx="76" ry="13" fill="#2B1838" stroke="${L}" stroke-width="3"/>
+        <path d="M62,48 C70,20 84,-8 120,-26 C108,-2 132,18 138,48 Z" fill="#4B2A6A" stroke="${L}" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M66,40 Q100,30 134,40 L136,48 Q100,38 64,48 Z" fill="#FF7518"/><rect x="92" y="34" width="14" height="12" rx="2" fill="none" stroke="#FFD43B" stroke-width="3"/>` } },
+    { id: 'kite', name: 'Kite', slot: 'back', cat: 'seasonal', price: 80, color: '#1C7ED6', tags: ['festive', 'sankranti', 'sporty'], season: 'sankranti',
+      layers: { back: `<path d="M168,128 C178,96 176,64 186,30" fill="none" stroke="#868E96" stroke-width="1.6" stroke-dasharray="3 3"/>
+        <g transform="rotate(14 192 2)"><path d="M192,-40 L222,2 L192,44 L162,2 Z" fill="#1C7ED6" stroke="${L}" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M192,-40 L192,44 M162,2 L222,2" stroke="#FFD43B" stroke-width="3"/><path d="M192,-40 L222,2 L192,2 Z" fill="#F59F00"/>
+        <path d="M192,44 q-8,10 0,16 q8,6 0,14" fill="none" stroke="#E5484D" stroke-width="3"/></g>` } },
   ];
 
   const byId = {};

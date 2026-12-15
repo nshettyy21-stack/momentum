@@ -129,7 +129,7 @@
   /* ---------------- dress up ---------------- */
   // One scrolling row of categories with icons; tiles show each item on you, so it's easy to see what you pick.
   const AV_CATS = () => [{ id: 'body', name: 'Body', icon: '🧍' }, { id: 'hair', name: 'Hair', icon: '💇' }].concat(M.Closet.AV_SLOTS.map(c => Object.assign({ icon: { top: '👕', bottom: '👖', shoes: '👟', hat: '🧢', eyes: '🕶️', extra: '✨' }[c.id] }, c)));
-  const MOMO_CATS = [{ id: 'all', name: 'All', icon: '🌟' }, { id: 'level', name: 'Levels', icon: '🏆' }, { id: 'head', name: 'Hats', icon: '🎩' }, { id: 'eyes', name: 'Eyewear', icon: '🕶️' }, { id: 'body', name: 'Tops', icon: '👕' }, { id: 'feet', name: 'Shoes', icon: '👟' }, { id: 'back', name: 'Backs', icon: '🎒' }, { id: 'fun', name: 'Funny', icon: '🤪' }, { id: 'seasonal', name: 'Seasonal', icon: '🎄' }];
+  const MOMO_CATS = [{ id: 'all', name: 'All', icon: '🌟' }, { id: 'level', name: 'Levels', icon: '🏆' }, { id: 'head', name: 'Hats', icon: '🎩' }, { id: 'eyes', name: 'Eyewear', icon: '🕶️' }, { id: 'body', name: 'Tops', icon: '👕' }, { id: 'feet', name: 'Shoes', icon: '👟' }, { id: 'back', name: 'Backs', icon: '🎒' }, { id: 'fun', name: 'Funny', icon: '🤪' }, { id: 'seasonal', name: 'Festivals', icon: '🎉' }];
   const MOMO_ICON = { head: '🎩', eyes: '🕶️', body: '👕', feet: '👟', back: '🎒', neck: '🧣', fun: '🤪', seasonal: '🎄' };
   const AREA = { top: 'top', bottom: 'bottom', shoes: 'shoes', hat: 'hat', eyes: 'eyes', extra: 'extra' };
 
@@ -225,7 +225,7 @@
     // MOMO
     const eq = S().wardrobe.equipped;
     const g = U.el('div', { class: 'dtiles' });
-    M.Wardrobe.items.filter(i => cat === 'all' || (cat === 'level' ? M.Closet.MOMO_LEVEL[i.id] : i.cat === cat)).forEach(it => {
+    M.Wardrobe.items.filter(i => M.Closet.visibleMomo(i)).filter(i => cat === 'all' || (cat === 'level' ? M.Closet.MOMO_LEVEL[i.id] : i.cat === cat)).forEach(it => {
       const wearing = eq[it.slot] === it.id, l = M.Closet.lock('momo', it.id), rule = M.Closet.momoRule(it.id);
       const pic = `<span class="dtile-icon" style="background:${U.esc(it.color || '#C9CFC0')}">${MOMO_ICON[it.cat] || MOMO_ICON[it.slot] || '✨'}</span>`;
       const t = tile(pic, it.name, tagFor(wearing, l, rule), { on: wearing, locked: !!l, badge: badgeFor(rule) });
@@ -278,6 +278,8 @@
       $('dw-momo').addEventListener('click', () => setWho('momo'));
       initTalk();
       lastLevel = E.level(S().lifetime).n; renderLevel();
+      // outfits changed elsewhere (festival dress-up, sign-up, an admin edit): show them here too
+      M.bus.on('look', () => { if (avatar) avatar.render(); if (momo) momo.setOutfit(S().wardrobe.equipped); if (!$('room-dress').hidden) renderDress(); });
       M.bus.on('points', () => { checkLevel(); if (!$('room-dress').hidden) renderDress(); });
       M.bus.on('plan', () => { if (!$('room-dress').hidden) renderDress(); });
     },

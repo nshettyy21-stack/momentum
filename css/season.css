@@ -1,59 +1,85 @@
-/* Christmas theme (on when the admin turns on the Christmas event and the person hasn't switched it off). */
-:root.xmas {
-  --blob-1: rgba(215, 38, 61, .42); --blob-2: rgba(46, 139, 62, .45); --blob-3: rgba(245, 190, 46, .55); --blob-4: rgba(215, 38, 61, .25);
-}
-:root.xmas body { background-color: color-mix(in srgb, var(--bg) 92%, #D7263D); }
-:root.xmas:not(.glass) body::after {
+/* Festival modes (on when the admin turns on a festival and the person hasn't switched it off).
+   Every festival sets a few colours; everything below uses them.
+   --ev-a main colour, --ev-b second colour, --ev-c accent, --ev-ink text on the card,
+   --l1..--l4 the lights along the top. */
+:root.ev-christmas { --ev-a: #D7263D; --ev-b: #2E8B3E; --ev-c: #F5BE2E; --ev-deep: #B3202E; --ev-ink: #fff; --ev-soft: #FFE6A8; --ev-tab: #B3202E; --ev-tab-dark: #FF8A96;
+  --l1: #FF4D5E; --l2: #FFD34D; --l3: #43C463; --l4: #5BB6FF; --blob-1: rgba(215,38,61,.42); --blob-2: rgba(46,139,62,.45); --blob-3: rgba(245,190,46,.55); --blob-4: rgba(215,38,61,.25); }
+:root.ev-diwali { --ev-a: #E8590C; --ev-b: #7B2CBF; --ev-c: #FFC23D; --ev-deep: #B8420A; --ev-ink: #fff; --ev-soft: #FFE8A3; --ev-tab: #C2410C; --ev-tab-dark: #FFB070;
+  --l1: #FFC23D; --l2: #FF922B; --l3: #FFE066; --l4: #F783AC; --blob-1: rgba(255,146,43,.48); --blob-2: rgba(123,44,191,.38); --blob-3: rgba(255,194,61,.55); --blob-4: rgba(232,89,12,.3); }
+:root.ev-holi { --ev-a: #E83E8C; --ev-b: #20C997; --ev-c: #FFC107; --ev-deep: #C2255C; --ev-ink: #fff; --ev-soft: #FFF3BF; --ev-tab: #C2255C; --ev-tab-dark: #FF8CC6;
+  --l1: #E83E8C; --l2: #FFC107; --l3: #20C997; --l4: #4C6EF5; --blob-1: rgba(232,62,140,.42); --blob-2: rgba(32,201,151,.42); --blob-3: rgba(255,193,7,.5); --blob-4: rgba(76,110,245,.36); }
+:root.ev-newyear { --ev-a: #6F42C1; --ev-b: #1F2A44; --ev-c: #FFD43B; --ev-deep: #4B2A9E; --ev-ink: #fff; --ev-soft: #FFE8A3; --ev-tab: #5F3DC4; --ev-tab-dark: #C7B6FF;
+  --l1: #FFD43B; --l2: #F1F3F5; --l3: #B197FC; --l4: #FFD43B; --blob-1: rgba(111,66,193,.42); --blob-2: rgba(31,42,68,.32); --blob-3: rgba(255,212,59,.5); --blob-4: rgba(177,151,252,.36); }
+:root.ev-halloween { --ev-a: #FF7518; --ev-b: #4B2A6A; --ev-c: #2B1838; --ev-deep: #D9480F; --ev-ink: #fff; --ev-soft: #FFD8A8; --ev-tab: #D9480F; --ev-tab-dark: #FFA94D;
+  --l1: #FF7518; --l2: #B197FC; --l3: #FF7518; --l4: #94D82D; --blob-1: rgba(255,117,24,.45); --blob-2: rgba(75,42,106,.42); --blob-3: rgba(255,169,77,.4); --blob-4: rgba(43,24,56,.3); }
+:root.ev-sankranti { --ev-a: #F59F00; --ev-b: #1C7ED6; --ev-c: #E8590C; --ev-deep: #E67700; --ev-ink: #fff; --ev-soft: #FFF3BF; --ev-tab: #D9480F; --ev-tab-dark: #FFC078;
+  --l1: #1C7ED6; --l2: #F59F00; --l3: #E5484D; --l4: #2F9E44; --blob-1: rgba(245,159,0,.48); --blob-2: rgba(28,126,214,.38); --blob-3: rgba(255,224,102,.5); --blob-4: rgba(232,89,12,.28); }
+
+:root.festive body { background-color: color-mix(in srgb, var(--bg) 92%, var(--ev-a)); }
+:root.festive:not(.glass) body::after {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(40vmax 30vmax at 10% 0%, rgba(215,38,61,.18), transparent 70%), radial-gradient(40vmax 30vmax at 100% 100%, rgba(46,139,62,.18), transparent 70%);
+  background: radial-gradient(40vmax 30vmax at 10% 0%, color-mix(in srgb, var(--ev-a) 18%, transparent), transparent 70%), radial-gradient(40vmax 30vmax at 100% 100%, color-mix(in srgb, var(--ev-b) 18%, transparent), transparent 70%);
 }
-/* snow sits behind the cards, so glass blurs it */
+/* the moving effect sits behind the cards */
 .snow { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; }
 
-/* twinkling lights along the top bar */
-:root.xmas .topbar { position: sticky; }
-:root.xmas .topbar::after {
+/* lights along the top bar */
+:root.festive .topbar { position: sticky; }
+:root.festive .topbar::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 12px; pointer-events: none;
   background:
-    radial-gradient(circle at 10px 6px, #FF4D5E 3.5px, transparent 4.5px) 0 0 / 80px 12px repeat-x,
-    radial-gradient(circle at 30px 6px, #FFD34D 3.5px, transparent 4.5px) 0 0 / 80px 12px repeat-x,
-    radial-gradient(circle at 50px 6px, #43C463 3.5px, transparent 4.5px) 0 0 / 80px 12px repeat-x,
-    radial-gradient(circle at 70px 6px, #5BB6FF 3.5px, transparent 4.5px) 0 0 / 80px 12px repeat-x;
+    radial-gradient(circle at 10px 6px, var(--l1) 3.5px, transparent 4.5px) 0 0 / 80px 12px repeat-x,
+    radial-gradient(circle at 30px 6px, var(--l2) 3.5px, transparent 4.5px) 0 0 / 80px 12px repeat-x,
+    radial-gradient(circle at 50px 6px, var(--l3) 3.5px, transparent 4.5px) 0 0 / 80px 12px repeat-x,
+    radial-gradient(circle at 70px 6px, var(--l4) 3.5px, transparent 4.5px) 0 0 / 80px 12px repeat-x;
   animation: xmas-twinkle 1.6s steps(2, jump-none) infinite; will-change: opacity;
 }
 @keyframes xmas-twinkle { 50% { opacity: .55; } }
-/* Santa hat on the logo */
-:root.xmas .brand { position: relative; }
+/* a small mark on the logo: Santa hat at Christmas, the festival's symbol otherwise */
+:root.festive .brand { position: relative; }
+:root.festive .brand::before { position: absolute; pointer-events: none; line-height: 1; }
 :root.xmas .brand::before {
-  content: ""; position: absolute; left: 6px; top: -9px; width: 26px; height: 20px; pointer-events: none; transform: rotate(-14deg);
+  content: ""; left: 6px; top: -9px; width: 26px; height: 20px; transform: rotate(-14deg);
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 40'%3E%3Cpath d='M4 30 C6 8 30 -2 46 16 C38 12 30 14 40 30 Z' fill='%23D7263D'/%3E%3Crect x='1' y='26' width='42' height='10' rx='5' fill='%23fff'/%3E%3Ccircle cx='46' cy='18' r='5' fill='%23fff'/%3E%3C/svg%3E") no-repeat center / contain;
 }
-/* festive buttons and tab lens */
-:root.xmas .btn-primary { background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,0) 55%), #D7263D; color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 6px 16px -6px rgba(215,38,61,.6); }
-:root.xmas .tab-lens { background: color-mix(in srgb, #D7263D 16%, var(--glass-strong, var(--surface))); }
-:root.xmas .tab[aria-selected="true"] { color: #B3202E; }
-@media (prefers-color-scheme: dark) { :root.xmas:not([data-theme="light"]) .tab[aria-selected="true"] { color: #FF8A96; } }
-:root.xmas[data-theme="dark"] .tab[aria-selected="true"] { color: #FF8A96; }
-:root.xmas .nudge-card h2 { color: #FFD34D; }
+:root.ev-diwali .brand::before { content: "🪔"; left: 18px; top: -10px; font-size: 18px; }
+:root.ev-holi .brand::before { content: "🎨"; left: 22px; top: -10px; font-size: 16px; }
+:root.ev-newyear .brand::before { content: "🥳"; left: 20px; top: -11px; font-size: 16px; transform: rotate(-10deg); }
+:root.ev-halloween .brand::before { content: "🎃"; left: 22px; top: -10px; font-size: 16px; }
+:root.ev-sankranti .brand::before { content: "🪁"; left: 22px; top: -12px; font-size: 17px; transform: rotate(-12deg); }
 
-/* the Christmas card on Today */
-.xmas-card { position: relative; overflow: hidden; margin-bottom: 14px; color: #fff;
-  background: linear-gradient(135deg, #B3202E, #D7263D 55%, #2E8B3E) !important; box-shadow: 0 12px 30px -10px rgba(179,32,46,.55) !important; }
+/* festive buttons and tab lens */
+:root.festive .btn-primary { background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,0) 55%), var(--ev-a); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 6px 16px -6px color-mix(in srgb, var(--ev-a) 70%, transparent); }
+:root.festive .tab-lens { background: color-mix(in srgb, var(--ev-a) 16%, var(--glass-strong, var(--surface))); }
+:root.festive .tab[aria-selected="true"] { color: var(--ev-tab); }
+@media (prefers-color-scheme: dark) { :root.festive:not([data-theme="light"]) .tab[aria-selected="true"] { color: var(--ev-tab-dark); } }
+:root.festive[data-theme="dark"] .tab[aria-selected="true"] { color: var(--ev-tab-dark); }
+:root.festive .nudge-card h2 { color: var(--ev-c); }
+:root.ev-halloween .nudge-card h2 { color: #FFA94D; }
+
+/* the festival card on Today */
+.xmas-card { position: relative; overflow: hidden; margin-bottom: 14px; color: var(--ev-ink, #fff);
+  background: linear-gradient(135deg, var(--ev-deep, #B3202E), var(--ev-a, #D7263D) 55%, var(--ev-b, #2E8B3E)) !important;
+  box-shadow: 0 12px 30px -10px color-mix(in srgb, var(--ev-deep, #B3202E) 60%, transparent) !important; }
 .xmas-card::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
   background: radial-gradient(circle at 12% 30%, #fff 1.5px, transparent 2px) 0 0 / 46px 46px, radial-gradient(circle at 70% 70%, #fff 1px, transparent 1.6px) 0 0 / 34px 34px; }
+.xmas-card[data-ev="holi"]::before { opacity: .9;
+  background: radial-gradient(circle at 15% 25%, rgba(255,193,7,.55) 0 14px, transparent 15px) 0 0 / 120px 90px, radial-gradient(circle at 70% 75%, rgba(76,110,245,.45) 0 10px, transparent 11px) 0 0 / 90px 70px; }
+.xmas-card[data-ev="newyear"]::before { opacity: .28;
+  background: linear-gradient(60deg, transparent 47%, #FFD43B 48% 52%, transparent 53%) 0 0 / 40px 40px, linear-gradient(-30deg, transparent 47%, #fff 48% 52%, transparent 53%) 10px 10px / 52px 52px; }
 .xmas-card::after { display: none; }
 .xmas-card > * { position: relative; }
 .xmas-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
-.xmas-k { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #FFE6A8; }
+.xmas-k { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ev-soft, #FFE6A8); }
 .xmas-card h2 { font-size: 22px; color: #fff; }
 .xmas-tree { font-size: 40px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.25)); animation: xmas-sway 3s ease-in-out infinite; transform-origin: 50% 100%; will-change: transform; }
 @keyframes xmas-sway { 50% { transform: rotate(5deg); } }
 .xmas-card .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.xmas-card .btn-primary { background: #FFF4E0 !important; color: #8E1B26 !important; box-shadow: inset 0 1px 0 #fff, 0 6px 14px -6px rgba(0,0,0,.4) !important; }
+.xmas-card .btn-primary { background: #FFF8EC !important; color: var(--ev-deep, #8E1B26) !important; box-shadow: inset 0 1px 0 #fff, 0 6px 14px -6px rgba(0,0,0,.4) !important; }
 .xmas-card .btn-ghost { background: rgba(255,255,255,.18) !important; color: #fff !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35) !important; }
-.xmas-card .muted { color: rgba(255,255,255,.82); margin: 10px 0 0; }
-.xmas-got { color: #FFF4E0; }
+.xmas-card .muted { color: rgba(255,255,255,.86); margin: 10px 0 0; }
+.xmas-got { color: #FFF8EC; }
 
-@media (prefers-reduced-motion: reduce) { :root.xmas .topbar::after, .xmas-tree { animation: none; } }
-.reduce-motion .xmas-tree, :root.reduce-motion.xmas .topbar::after { animation: none; }
-:root.xmas.glass .topbar { -webkit-mask-image: none; mask-image: none; }
+@media (prefers-reduced-motion: reduce) { :root.festive .topbar::after, .xmas-tree { animation: none; } }
+.reduce-motion .xmas-tree, :root.reduce-motion.festive .topbar::after { animation: none; }
+:root.festive.glass .topbar { -webkit-mask-image: none; mask-image: none; }

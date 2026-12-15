@@ -81,11 +81,12 @@
       <button class="btn btn-ghost btn-sm" type="button" data-reveal>Reveal without scratching</button><button class="btn btn-primary" type="button" data-close hidden>Collect</button></div>`;
     document.body.appendChild(bg);
     const cv = bg.querySelector('canvas'), ctx = cv.getContext('2d');
-    const xm = M.Season && M.Season.on();
+    const fest = M.Season && M.Season.on() && M.Season.event, xm = !!fest;
     const grad = ctx.createLinearGradient(0, 0, 260, 160);
-    if (xm) { grad.addColorStop(0, '#B3202E'); grad.addColorStop(.5, '#D7263D'); grad.addColorStop(1, '#2E8B3E'); } else { grad.addColorStop(0, '#C9CFC0'); grad.addColorStop(.5, '#E8ECDF'); grad.addColorStop(1, '#B4BBA8'); }
+    const cols = fest ? fest.scratch : ['#C9CFC0', '#E8ECDF', '#B4BBA8'];
+    grad.addColorStop(0, cols[0]); grad.addColorStop(.5, cols[1]); grad.addColorStop(1, cols[2]);
     ctx.fillStyle = grad; ctx.fillRect(0, 0, 260, 160);
-    ctx.fillStyle = xm ? '#FFF4E0' : '#6B7562'; ctx.font = '700 18px Figtree, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(xm ? '🎁 Merry scratching!' : 'Scratch here', 130, 86);
+    ctx.fillStyle = xm ? '#FFF4E0' : '#6B7562'; ctx.font = '700 18px Figtree, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(xm ? fest.scratchText : 'Scratch here', 130, 86);
     if (xm) { ctx.fillStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < 26; i++) { ctx.beginPath(); ctx.arc((i * 53) % 260, (i * 37) % 160, 1.5 + (i % 3), 0, 6.283); ctx.fill(); } }
     let revealed = false, down = false;
     const reveal = () => {

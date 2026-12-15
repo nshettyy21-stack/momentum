@@ -100,13 +100,14 @@ Locked items can be tried on before buying.
 - **Liquid Glass finish** (like Apple's 2025 design): see-through, blurred surfaces over soft moving colour, a floating glass tab bar, glossy buttons and a highlight that follows the pointer. Account → Glass look turns it off; it also switches off when the phone asks for reduced transparency.
 - **Feels like an app:** screens slide in from the side you tapped, cards rise in, a glass lens glides between tabs, points roll up, pop-ups slide away. Pinch and double-tap zoom are off like native apps; Account → Text size (Large, Extra large) makes text bigger instead.
 - **Privacy and terms:** a plain-language page, and sign-up asks for consent.
-- **Christmas event:** turned on from the admin console (Settings), or previewed with `?season=christmas`. It adds:
-  - snowfall, twinkling lights, red and green colours, and a Santa hat on the logo
-  - a Christmas card on Today with a countdown and a daily gift of 5–20 points
-  - free Christmas outfits for you and MOMO, with one-tap dress-up and undo
-  - a festive scratch card and 🎄 notification titles
+- **Festival modes:** Christmas, Diwali, Holi, New Year, Halloween and Makar Sankranti. Switch one on from the admin console (Settings → Festival mode), or preview it with `?season=diwali` (or `christmas`, `holi`, `newyear`, `halloween`, `sankranti`). Each brings:
+  - its own colours, lights along the top, and a mark on the logo
+  - a gentle moving effect: snow, golden sparkles, colour puffs, confetti, leaves and bats, or kites
+  - a festival card on Today with a countdown and a daily gift (5–20 points)
+  - free festival outfits for you and MOMO, with one-tap dress-up and undo
+  - a festive scratch card, MOMO greeting and notification titles
 
-  Account → Christmas theme / Snowfall switch the effects off for one person.
+  Settings → Festival theme / Festival effects switch it off for one person.
 - **Sound effects:** soft synthesized sounds for taps, tabs, ticks, toggles, pop-ups, toasts, scratching and gifts (bells at Christmas). They follow the Sound switch.
 - **Your character:**
   - **Body:** Male or Female, with clearly different figures (broad shoulders vs a waist and hips, brows, lashes).
