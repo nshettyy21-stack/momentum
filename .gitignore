@@ -8,3 +8,10 @@ video/chunks/
 video/apple/chunks/
 docs/final/slides/
 docs/final/slides-ea1/
+video/demo/clips
+video/demo/*.wav
+video/demo/*.mp4
+video/demo/cues.json
+video/demo/clipsw
+video/demo/cues-walk.json
+video/demo/cues-ad.json

@@ -1,7 +1,7 @@
 /* MOMENTUM service worker: offline support for the installed app.
    App files: network first (so every release shows up straight away), cached copy when offline.
    Google Fonts: cached after first use. The MOMO chat API is never cached. */
-const CACHE = 'momentum-v10';
+const CACHE = 'momentum-v11';
 const CORE = ['./index.html', './css/app.css', './css/momo.css', './css/glass.css', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', e => {
